@@ -2,8 +2,8 @@
 
 16:9 slides, the same parts as the PDF: a cover, a title slide for each section the role
 can do something in (a section the site has nothing for is left out), a slide a function —
-the title in a band at the top, the picture as large as the slide allows on the left, what
-the function is for and its steps in a panel on the right — then the A–Z reference as
+the title in a band at the top, what the function is for and its steps in a panel on the
+left, the picture as large as the slide allows on the right — then the A–Z reference as
 tables and the FAQ. Text is sized to fill its box: no slide is left half empty. Pictures go in as
 JPEG (a deck of PNG screenshots would be several times larger). Developer details (model,
 coverage, failed checks) are not on the slides: the coverage report has them.
@@ -397,8 +397,9 @@ def _function(
     image = next((st["img"] for st in article["steps"] if st.get("img")), None)
     top, height = Inches(1.15), Inches(5.8)
     if image and Path(image["path"]).is_file():
-        _picture(slide, Path(image["path"]), Inches(0.35), top, Inches(8.45), height)
-        panel_x, panel_w = Inches(9.0), Inches(4.0)
+        # the description on the left, the picture on the right
+        _picture(slide, Path(image["path"]), Inches(4.55), top, Inches(8.45), height)
+        panel_x, panel_w = Inches(0.35), Inches(4.0)
     else:
         panel_x, panel_w = Inches(0.35), Inches(12.65)
     _box(slide, panel_x, top, panel_w, height, PANEL, rounded=True)
