@@ -20,6 +20,7 @@ from yoriqnoma_core.writer.assemble import (
     RESULT_STEP,
     function_room,
     one_picture,
+    only_can,
 )
 from yoriqnoma_core.writer.providers import FakeProvider
 from yoriqnoma_core.writer.templates_uz import EMPTY_SECTION
@@ -248,15 +249,31 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     texts = " ".join(sh.text_frame.text for s in slides for sh in s.shapes if sh.has_text_frame)
     assert "docs 2-ro'yxat" in texts and re.search(rf"\b{SITE}\b", texts) is None
     assert "Qamrov" not in texts and "gemma" not in texts.lower()
-    # every section of the PDF is in the deck, the empty ones too, then the reference table
+    # only what the role can do: the sections with functions and the reference table,
+    # numbered without gaps; a section the site has nothing for is not in the deck
     manual = load_json(run / "manual.json", Manual)
-    for section in manual.sections:
-        if section.stage != "unverified":
-            assert section.title in texts
-    assert EMPTY_SECTION in texts  # an empty section says so
+    assert EMPTY_SECTION not in texts
+    for title in ("1. Boshlash", "2. Asosiy ishlar", "3. Imkoniyatlar ma'lumotnomasi"):
+        assert title in texts
+    assert "Sozlamalar va xavfsizlik" not in texts
     tables = [sh for s in slides for sh in s.shapes if sh.has_table]
     names = [tables[0].table.cell(i, 0).text for i in range(1, len(tables[0].table.rows))]
     assert names == [e.page_title for e in manual.reference]
+    # the table fills the slide down to the footer: its rows share the whole height
+    table = tables[0]
+    from yoriqnoma_core.render.pptx import AREA_HEIGHT
+
+    filled = sum(row.height for row in table.table.rows) / 914400
+    assert abs(filled - AREA_HEIGHT) < 0.05
+
+
+def test_cannot_sentences_are_left_out() -> None:
+    text = (
+        "Bu sahifada arizalarni ko'rasiz. Tahrirlash imkoniyati yo'q. "
+        "Filtr bilan qidirish mumkin. Eksport funksiyasi mavjud emas."
+    )
+    assert only_can(text) == "Bu sahifada arizalarni ko'rasiz. Filtr bilan qidirish mumkin."
+    assert only_can("Bu bo'limda hech narsa topilmadi.") == ""
 
 
 def test_the_deck_stays_within_a_hundred_slides(tmp_path: Path) -> None:
@@ -311,6 +328,6 @@ def test_reference_rows_are_spread_evenly_over_the_slides() -> None:
     from yoriqnoma_core.render.pptx import _chunks
 
     rows = [(f"Sahifa {i}", "Qisqa tavsif.") for i in range(31)]
-    parts = _chunks(rows, 15, (30, 100))
-    assert len(parts) == 3 and [len(p) for p in parts] == [11, 11, 9]
+    parts = _chunks(rows, lambda row: 0.5, 5.5)  # 11 rows a slide at most
+    assert len(parts) == 3 and [len(p) for p in parts] == [11, 11, 9]  # not 11, 11, 11 and 1
     assert [r for p in parts for r in p] == rows  # nothing lost, the order kept

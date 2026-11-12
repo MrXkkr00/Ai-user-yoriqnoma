@@ -184,11 +184,22 @@ def test_manual_has_nine_sections_and_renders(tmp_path: Path) -> None:
 
     result = build(run, {"html", "docx"})
     html = result.files["html"].read_text(encoding="utf-8")
-    assert all(str(escape(s.title)) in html for s in manual.sections)
+    # the reader sees only the sections the role can do something in, numbered 1, 2, 3...
+    shown = [
+        s
+        for s in manual.sections
+        if s.articles
+        or (s.stage == "reference" and manual.reference)
+        or (s.stage == "faq" and manual.faq)
+    ]
+    for n, section in enumerate(shown, 1):
+        name = section.title.split(". ", 1)[1]
+        assert str(escape(f"{n}. {name}")) in html
+    assert "Hisobni o" not in html  # an empty section is left out
     assert (result.out_dir / "html" / "assets" / "search_index.json").is_file()
     with zipfile.ZipFile(result.files["docx"]) as zf:
         document = zf.read("word/document.xml").decode("utf-8")
-    assert document.count('w:val="Heading1"') == len(manual.sections) + 1  # + Mundarija
+    assert document.count('w:val="Heading1"') == len(shown) + 1  # + Mundarija
 
 
 def test_guest_only_site_still_has_nine_sections(tmp_path: Path) -> None:

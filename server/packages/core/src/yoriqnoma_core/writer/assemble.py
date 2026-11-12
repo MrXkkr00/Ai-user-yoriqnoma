@@ -72,6 +72,14 @@ FIXED_PAGES = 14  # cover, small sections, reference table, FAQ and the annex
 # tables (about one slide a ten functions) and the FAQ
 MAX_FUNCTIONS = 80
 RESULT_STEP = "Natija rasmda ko'rsatilgan."
+# A manual shows only what the role can do. A sentence that says something is missing,
+# restricted or impossible («bunday imkoniyat yo'q», «topilmadi», «cheklangan») is left out.
+CANNOT = re.compile(
+    r"(?i)topilmadi|mavjud emas|mavjud bo.lmas|imkoni(?:yat(?:i)?)? yo.q|\byo.q\b|mumkin emas"
+    r"|cheklangan|ruxsat (?:berilmagan|etilmagan)|ishlamay|olmaysiz|olmayapman|olmaydi"
+    r"|faol emas|bloklangan|ko.rinmaydi|не найден|недоступ|not available|not found"
+)
+SENTENCE = re.compile(r"(?<=[.!?])\s+")
 OMITTED_REASON = "asosiy funksiyalar ro'yxatiga kirmadi (yo'riqnoma {pages} varoqdan oshmasin)"
 
 
@@ -84,6 +92,12 @@ def page_heading(state: State | None) -> str | None:
         return None
     text = RECORD_TAIL.sub("", match.group(1).replace('\\"', '"')).strip()
     return text or None
+
+
+def only_can(text: str) -> str:
+    """The sentences of ``text`` about what the role can do; the "cannot" ones go."""
+    kept = [s for s in SENTENCE.split(text.strip()) if s and not CANNOT.search(s)]
+    return " ".join(kept)
 
 
 def function_room(max_pages: int) -> int:
@@ -351,10 +365,11 @@ class ManualBuilder:
             images=[som] if som else [],
             known=self._known(states),
         )
-        purpose = answer.purpose if answer else f"Bu bo'limda «{title}» vazifasi ko'rsatilgan."
+        fallback = f"Bu bo'limda «{title}» vazifasi ko'rsatilgan."
+        purpose = (only_can(answer.purpose) if answer else "") or fallback
         if answer and flow.action == "view":
             self.page_purposes.setdefault(self.flow_path(flow), purpose)
-        notes = list(answer.notes) if answer else []
+        notes = [kept for n in (answer.notes if answer else []) if (kept := only_can(n))]
         if result.stopped_at_confirm:
             notes.append(tpl.STOPPED_NOTE)
         return Article(
@@ -639,9 +654,8 @@ class ManualBuilder:
         answer, _ = await self.tasks.section_intro(
             title=title, articles=[a.title for a in articles], known=self._known([])
         )
-        text = (
-            answer.intro if answer else f"Bu bo'limda: {', '.join(a.title for a in articles[:4])}."
-        )
+        listed = f"Bu bo'limda: {', '.join(a.title for a in articles[:4])}."
+        text = (only_can(answer.intro) if answer else "") or listed
         return prefix + text, None
 
     async def _reference(self) -> tuple[list[RefEntry], list[str]]:
@@ -687,7 +701,9 @@ class ManualBuilder:
         purposes = {p.path: p.purpose for p in (answer.pages if answer else [])}
         for entry in entries:
             # the model may skip a page (or the whole answer): the article about it says it
-            entry.purpose = purposes.get(entry.path) or self.page_purposes.get(entry.path, "—")
+            entry.purpose = only_can(purposes.get(entry.path, "")) or self.page_purposes.get(
+                entry.path, "—"
+            )
         return sorted(entries, key=lambda e: normalize_uz(e.page_title)), common
 
     async def _faq(self, failed: list[Flow], results: dict[str, FlowResult]) -> list[QA]:
@@ -700,8 +716,13 @@ class ManualBuilder:
             ]
             if rules:
                 forms.append({"title": form.submit.name or form.id, "rules": rules})
-        problems = [f"{f.title}: {results[f.id].reason}" for f in failed][:5]
+        # failed checks are not asked about: they would only teach what does not work
         answer, _ = await self.tasks.faq(
-            forms=forms[:12], problems=problems, known=self._known(list(self.states.values())[:30])
+            forms=forms[:12], problems=[], known=self._known(list(self.states.values())[:30])
         )
-        return [QA(q=i.q, a=i.a) for i in (answer.items if answer else [])]
+        out = []
+        for item in answer.items if answer else []:
+            text = only_can(item.a)
+            if text and not CANNOT.search(item.q):
+                out.append(QA(q=item.q, a=text))
+        return out

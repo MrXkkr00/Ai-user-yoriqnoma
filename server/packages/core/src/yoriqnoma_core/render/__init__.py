@@ -63,6 +63,9 @@ class RenderResult:
     warnings: list[str] = field(default_factory=list)
 
 
+SECTION_NUMBER = re.compile(r"^\d+\.\s*")
+
+
 def anchor(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return slug or "a"
@@ -104,11 +107,17 @@ def build_context(
     manual: Manual, capture: CaptureRun, capture_dir: Path, html_dir: Path
 ) -> tuple[dict[str, Any], ImageCache]:
     images = ImageCache(capture_dir, {s.id: s for s in capture.states}, html_dir / "images")
-    sections = []
+    sections: list[dict[str, Any]] = []
     for s in manual.sections:
         if s.stage == "unverified":
             # failed checks are for the developer: the coverage report lists them, the
             # manual a person reads does not
+            continue
+        if not s.articles and not (
+            (s.stage == "reference" and manual.reference) or (s.stage == "faq" and manual.faq)
+        ):
+            # only what the role can do: a section the site has nothing for is left out
+            # (manual.json keeps all nine; the coverage report says which were empty)
             continue
         articles = []
         for a in s.articles:
@@ -141,7 +150,11 @@ def build_context(
                     "notes": notes,
                 }
             )
-        sections.append({**s.model_dump(), "articles": articles})
+        # the sections left are numbered again: 1, 2, 3... without gaps
+        name = SECTION_NUMBER.sub("", s.title)
+        sections.append(
+            {**s.model_dump(), "title": f"{len(sections) + 1}. {name}", "articles": articles}
+        )
     ctx = {
         "manual": manual,
         "sections": sections,

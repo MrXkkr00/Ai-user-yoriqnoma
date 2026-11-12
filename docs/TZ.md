@@ -250,11 +250,12 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - **FR-R4. DOCX.** python-docx orqali: sarlavha uslublari, rasmlar va izohlar, mundarija maydoni.
 - **FR-R5. Qamrov hisoboti** `coverage_report.html` ko'rinishida.
 - **FR-R6. Odam o'qiydigan ko'rinish** (barcha yo'riqnomalar uchun umumiy qoida):
+  - **faqat rol qila oladigan ishlar**: funksiyasi yo'q bo'lim (masalan, «Sozlamalar va xavfsizlik») HTML, PDF, DOCX va PPTX'da ko'rsatilmaydi, qolganlari 1, 2, 3... deb qayta raqamlanadi; «imkoniyat yo'q», «topilmadi», «mavjud emas», «cheklangan», «mumkin emas» kabi gaplar tavsif, eslatma, bo'lim kirishi va FAQ'dan olib tashlanadi; tekshiruvdan o'tmagan vazifalar FAQ'ga savol bo'lib kirmaydi. `manual.json` 9 bo'limning hammasini saqlaydi (QM-3), bo'sh bo'limlar qamrov hisobotida;
   - PDF 30–60 A4 varoq, har varaqda 2 ta funksiya; funksiyalar uzluksiz ketadi (bo'lim uchun yangi varoq ochilmaydi, katta bo'sh joy qolmaydi);
   - rasm yarim varoqqa sig'masa, kichraytirilmaydi: ustidan va tagidan eng kam ma'noli (bo'sh) qatorlar ozgina kesiladi (ko'pi bilan 25%, eni bo'yidan 2 baravargacha); rasmlar rangli qoladi;
   - shrift o'qishga qulay (PDF'da 12,5 pt), sarlavhalar o'rtada;
   - dasturchi uchun ma'lumot yo'q: model nomi, qamrov foizi, «tekshirilsin» belgisi, sahifa yo'llari, texnik xato sabablari faqat qamrov hisobotida.
-- **FR-R7. PPTX** (python-pptx): 16:9, PDF bilan bir xil qismlar — muqova, 9 bo'limning har biri uchun sarlavha slaydi (funksiyasi yo'q bo'lim «bu saytda bunday imkoniyat topilmadi» deydi), har slaydda bitta funksiya — sarlavha, bitta rasm (imkon qadar katta), «Vazifasi» va «Qanday bajariladi» izohi —, so'ng «Imkoniyatlar ma'lumotnomasi» jadvali va FAQ. 60–100 slayd: yozuvchi asosiy funksiyalarni ko'pi bilan 80 ta oladi, shunda hammasi 100 slaydga sig'adi. Standart formatlar: HTML, PDF, DOCX, PPTX.
+- **FR-R7. PPTX** (python-pptx): 16:9, PDF bilan bir xil qismlar — muqova, funksiyasi bor har bo'lim uchun sarlavha slaydi, har slaydda bitta funksiya — sarlavha, bitta rasm (imkon qadar katta), «Vazifasi» va «Qanday bajariladi» izohi —, so'ng «Imkoniyatlar ma'lumotnomasi» jadvali va FAQ. Bo'sh joy qolmaydi: jadval qatorlari slaydni pastgacha to'ldiradi, izoh va FAQ shrifti o'z maydonini to'ldiradigan qilib tanlanadi. 60–100 slayd: yozuvchi asosiy funksiyalarni ko'pi bilan 80 ta oladi, shunda hammasi 100 slaydga sig'adi. Standart formatlar: HTML, PDF, DOCX, PPTX.
 
 ### 4.5. Lokal dastur — Django (FR-L)
 

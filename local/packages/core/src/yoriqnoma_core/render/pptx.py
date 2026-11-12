@@ -1,10 +1,10 @@
 """PowerPoint slides of the manual: one function a slide, its picture and its description.
 
-16:9 slides, the same parts as the PDF: a cover, a title slide for each of the nine
-sections (an empty one says the site has no such function), a slide a function — the
-title in a band at the top, the picture as large as the slide allows on the left, what
+16:9 slides, the same parts as the PDF: a cover, a title slide for each section the role
+can do something in (a section the site has nothing for is left out), a slide a function —
+the title in a band at the top, the picture as large as the slide allows on the left, what
 the function is for and its steps in a panel on the right — then the A–Z reference as
-tables and the FAQ. Pictures go in as
+tables and the FAQ. Text is sized to fill its box: no slide is left half empty. Pictures go in as
 JPEG (a deck of PNG screenshots would be several times larger). Developer details (model,
 coverage, failed checks) are not on the slides: the coverage report has them.
 """
@@ -12,6 +12,7 @@ coverage, failed checks) are not on the slides: the coverage report has them.
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -40,8 +41,13 @@ MAX_SLIDES = 100
 PICTURE_WIDTH_PX = 1600
 MAX_STEPS = 6
 MAX_PURPOSE = 420
-REFERENCE_LINES = 15  # table lines (13 pt) that fit under the title band
-FAQ_LINES = 14
+AREA_TOP = Inches(1.15)  # content starts under the title band...
+AREA_HEIGHT = 5.8  # ...and ends above the footer (inches)
+HEADER_HEIGHT = 0.45  # the reference table's header row
+REF_WIDTHS = (3.7, 8.93)  # page name, what it is for
+REF_SIZE = 14
+FAQ_SIZE = 18  # a slide of questions is planned at this size, then the size fills it
+SPACE_AFTER = 0.35  # space after a paragraph, as a share of its font size
 
 
 def _box(slide: Any, x: int, y: int, w: int, h: int, fill: RGBColor, rounded: bool = False) -> Any:
@@ -229,65 +235,115 @@ def _cell(cell: Any, text: str, size: float, fill: RGBColor, color: RGBColor, bo
     run.font.color.rgb = color
 
 
+def text_height(paragraphs: list[tuple[str, float]], width_in: float) -> float:
+    """Inches that paragraphs of (text, size in pt) take in a box ``width_in`` wide.
+
+    An estimate for Calibri (a character is about half its size wide), with the line
+    height and the space after each paragraph that the slides use.
+    """
+    total = 0.0
+    for text, size in paragraphs:
+        per_line = max(8, int(width_in * 72 / (size * 0.5)))
+        lines = max(1, -(-len(text) // per_line))
+        total += (lines * size * 1.2 + size * SPACE_AFTER) / 72
+    return total
+
+
+def fit_size(
+    paragraphs: Callable[[float], list[tuple[str, float]]],
+    width_in: float,
+    height_in: float,
+    largest: float = 24,
+    smallest: float = 12,
+) -> float:
+    """The largest font size whose text still fits the box: the box is filled, not left
+    half empty, and nothing runs over its edge."""
+    size = largest
+    while size > smallest and text_height(paragraphs(size), width_in) > height_in:
+        size -= 0.5
+    return size
+
+
+def _row_height(row: tuple[str, str]) -> float:
+    name, purpose = row
+    return max(
+        text_height([(name, REF_SIZE)], REF_WIDTHS[0] - 0.25),
+        text_height([(purpose, REF_SIZE)], REF_WIDTHS[1] - 0.25),
+    )
+
+
 def _reference(prs: Any, title: str, rows: list[tuple[str, str]], number: int, total: int) -> None:
-    """A part of the A–Z reference: page name and what it is for, as a table."""
+    """A part of the A–Z reference as a table that fills the slide down to the footer."""
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _band(slide, title)
     shape = slide.shapes.add_table(
-        len(rows) + 1, 2, Inches(0.35), Inches(1.15), Inches(12.63), Inches(0.3) * (len(rows) + 1)
+        len(rows) + 1, 2, Inches(0.35), AREA_TOP, Inches(sum(REF_WIDTHS)), Inches(AREA_HEIGHT)
     )
     table = shape.table
-    table.columns[0].width, table.columns[1].width = Inches(3.7), Inches(8.93)
-    _cell(table.cell(0, 0), "Sahifa", 14, NAVY, WHITE, True)
-    _cell(table.cell(0, 1), "Nima uchun", 14, NAVY, WHITE, True)
-    for i, (name, purpose) in enumerate(rows, 1):
+    table.columns[0].width, table.columns[1].width = (Inches(w) for w in REF_WIDTHS)
+    table.rows[0].height = Inches(HEADER_HEIGHT)
+    _cell(table.cell(0, 0), "Sahifa", REF_SIZE + 1, NAVY, WHITE, True)
+    _cell(table.cell(0, 1), "Nima uchun", REF_SIZE + 1, NAVY, WHITE, True)
+    heights = [_row_height(row) for row in rows]
+    # the rows share the whole height in proportion to their text: no empty band below
+    scale = (AREA_HEIGHT - HEADER_HEIGHT) / sum(heights) if heights else 1.0
+    for i, ((name, purpose), h) in enumerate(zip(rows, heights, strict=True), 1):
+        table.rows[i].height = Inches(h * scale)
         fill = PANEL if i % 2 else WHITE
-        _cell(table.cell(i, 0), name, 13, fill, TEXT, True)
-        _cell(table.cell(i, 1), purpose, 13, fill, TEXT, False)
+        _cell(table.cell(i, 0), name, REF_SIZE, fill, TEXT, True)
+        _cell(table.cell(i, 1), purpose, REF_SIZE, fill, TEXT, False)
     _footer(slide, title, number, total)
+
+
+def _faq_paragraphs(items: list[tuple[str, str]]) -> Callable[[float], list[tuple[str, float]]]:
+    return lambda size: [p for q, a in items for p in ((q, size * 1.1), (a, size))]
+
+
+def _faq_height(item: tuple[str, str]) -> float:
+    return text_height(_faq_paragraphs([item])(FAQ_SIZE), 11.9)
 
 
 def _faq(prs: Any, title: str, items: list[tuple[str, str]], number: int, total: int) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _band(slide, title)
-    frame = _text(slide, Inches(0.6), Inches(1.2), Inches(12.13), Inches(5.7), "", 6)
+    width, height = 12.13, AREA_HEIGHT - 0.2
+    size = fit_size(_faq_paragraphs(items), width - 0.2, height, largest=26)
+    box = slide.shapes.add_textbox(
+        Inches(0.6), AREA_TOP + Inches(0.1), Inches(width), Inches(height)
+    )
+    frame = box.text_frame
+    frame.word_wrap = True
+    first = True
     for q, a in items:
-        question = frame.add_paragraph()
-        run = question.add_run()
-        run.text = q
-        run.font.size, run.font.bold, run.font.name = Pt(18), True, "Calibri"
-        run.font.color.rgb = NAVY
-        answer = frame.add_paragraph()
-        answer.space_after = Pt(14)
-        run = answer.add_run()
-        run.text = a
-        run.font.size, run.font.name = Pt(16), "Calibri"
-        run.font.color.rgb = TEXT
+        for text, scale, bold, color in ((q, 1.1, True, NAVY), (a, 1.0, False, TEXT)):
+            paragraph = frame.paragraphs[0] if first else frame.add_paragraph()
+            first = False
+            paragraph.space_after = Pt(size * scale * SPACE_AFTER)
+            run = paragraph.add_run()
+            run.text = text
+            run.font.size, run.font.bold, run.font.name = Pt(size * scale), bold, "Calibri"
+            run.font.color.rgb = color
     _footer(slide, title, number, total)
 
 
-def _lines(text: str, per_line: int) -> int:
-    return max(1, -(-len(text) // per_line))
-
-
 def _chunks(
-    items: list[tuple[str, str]], capacity: int, widths: tuple[int, int]
+    items: list[tuple[str, str]], height: Callable[[tuple[str, str]], float], capacity: float
 ) -> list[list[tuple[str, str]]]:
-    """Items grouped so the text of each group fills one slide (``capacity`` lines).
+    """Items grouped so each group fills one slide (``capacity`` inches of text).
 
     The groups are then evened out: the same number of slides, but no last slide with a
     single row left over.
     """
 
-    def split(limit: int) -> list[list[tuple[str, str]]]:
+    def split(limit: float) -> list[list[tuple[str, str]]]:
         out: list[list[tuple[str, str]]] = []
         current: list[tuple[str, str]] = []
-        used = 0
+        used = 0.0
         for item in items:
-            size = max(_lines(item[0], widths[0]), _lines(item[1], widths[1]))
+            size = height(item)
             if current and used + size > limit:
                 out.append(current)
-                current, used = [], 0
+                current, used = [], 0.0
             current.append(item)
             used += size
         if current:
@@ -297,11 +353,12 @@ def _chunks(
     groups = split(capacity)
     if len(groups) < 2:
         return groups
-    total = sum(max(_lines(a, widths[0]), _lines(b, widths[1])) for a, b in items)
-    for limit in range(-(-total // len(groups)), capacity + 1):
+    limit = sum(height(item) for item in items) / len(groups)
+    while limit <= capacity:
         even = split(limit)
         if len(even) == len(groups):
             return even
+        limit += 0.05
     return groups
 
 
@@ -345,48 +402,43 @@ def _function(
     else:
         panel_x, panel_w = Inches(0.35), Inches(12.65)
     _box(slide, panel_x, top, panel_w, height, PANEL, rounded=True)
-    frame = _text(
-        slide,
-        panel_x + Inches(0.15),
-        top + Inches(0.15),
-        panel_w - Inches(0.3),
-        height - Inches(0.3),
-        "Vazifasi",
-        15,
-        ACCENT,
-        bold=True,
-    )
-    purpose = frame.add_paragraph()
-    run = purpose.add_run()
-    run.text = _short(article["purpose"], MAX_PURPOSE)
-    run.font.size, run.font.color.rgb, run.font.name = Pt(16), TEXT, "Calibri"
-    purpose.space_after = Pt(10)
+    # (text, size factor, bold, italic, colour): the font size is chosen to fill the panel
+    parts: list[tuple[str, float, bool, bool, RGBColor]] = [
+        ("Vazifasi", 0.95, True, False, ACCENT),
+        (_short(article["purpose"], MAX_PURPOSE), 1.0, False, False, TEXT),
+    ]
     steps = [st["text"] for st in article["steps"]][:MAX_STEPS]
     if steps:
-        head = frame.add_paragraph()
-        run = head.add_run()
-        run.text = "Qanday bajariladi"
-        run.font.size, run.font.bold, run.font.name = Pt(15), True, "Calibri"
-        run.font.color.rgb = ACCENT
-        for n, text in enumerate(steps, 1):
-            line = frame.add_paragraph()
-            run = line.add_run()
-            run.text = f"{n}. {_short(text, 160)}"
-            run.font.size, run.font.color.rgb, run.font.name = Pt(14), TEXT, "Calibri"
-            line.space_after = Pt(4)
-    if article["notes"]:
-        note = frame.add_paragraph()
-        note.space_before = Pt(8)
-        run = note.add_run()
-        run.text = f"Eslatma: {_short(article['notes'][0], 200)}"
-        run.font.size, run.font.italic, run.font.name = Pt(13), True, "Calibri"
-        run.font.color.rgb = MUTED
+        parts.append(("Qanday bajariladi", 0.95, True, False, ACCENT))
+        parts += [
+            (f"{n}. {_short(t, 160)}", 0.92, False, False, TEXT) for n, t in enumerate(steps, 1)
+        ]
+    for note in article["notes"][:2]:
+        parts.append((f"Eslatma: {_short(note, 200)}", 0.85, False, True, MUTED))
+    inner_w = panel_w / 914400 - 0.5
+    inner_h = height / 914400 - 0.45
+    size = fit_size(
+        lambda s: [(text, s * k) for text, k, _, _, _ in parts], inner_w, inner_h, largest=22
+    )
+    box = slide.shapes.add_textbox(
+        panel_x + Inches(0.15), top + Inches(0.15), panel_w - Inches(0.3), height - Inches(0.3)
+    )
+    frame = box.text_frame
+    frame.word_wrap = True
+    frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    for i, (text, k, bold, italic, color) in enumerate(parts):
+        paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
+        paragraph.space_after = Pt(size * k * SPACE_AFTER)
+        run = paragraph.add_run()
+        run.text = text
+        run.font.size, run.font.name = Pt(size * k), "Calibri"
+        run.font.bold, run.font.italic, run.font.color.rgb = bold, italic, color
     _footer(slide, section, number, total)
 
 
 def plan_slides(ctx: dict[str, Any]) -> list[tuple[Any, ...]]:
-    """Every slide in order, as the PDF has it: each section (an empty one says so), its
-    functions, the A–Z reference as tables and the FAQ. At most ``MAX_SLIDES``: the writer
+    """Every slide in order, as the PDF has it: each section with something the role can do,
+    its functions, the A–Z reference as tables and the FAQ. At most ``MAX_SLIDES``: the writer
     picks few enough functions for that; should there still be too many, the last functions
     of the largest section give way."""
     plan: list[tuple[Any, ...]] = []
@@ -394,15 +446,13 @@ def plan_slides(ctx: dict[str, Any]) -> list[tuple[Any, ...]]:
         title = section["title"]
         if section["stage"] == "reference":
             rows = [(r.page_title, r.purpose) for r in ctx["reference"]]
-            parts = _chunks(rows, REFERENCE_LINES, (30, 100)) or [[]]
+            parts = _chunks(rows, _row_height, AREA_HEIGHT - HEADER_HEIGHT)
             for i, part in enumerate(parts, 1):
                 name = f"{title} ({i}/{len(parts)})" if len(parts) > 1 else title
                 plan.append(("reference", name, part))
         elif section["stage"] == "faq":
             items = [(q.q, q.a) for q in ctx["faq"]]
-            if not items:
-                plan.append(("section", title, "Savollar yo'q.", 0))
-            for part in _chunks(items, FAQ_LINES, (100, 110)):
+            for part in _chunks(items, _faq_height, AREA_HEIGHT - 0.2):
                 plan.append(("faq", title, part))
         else:
             plan.append(("section", title, section["intro"], len(section["articles"])))
