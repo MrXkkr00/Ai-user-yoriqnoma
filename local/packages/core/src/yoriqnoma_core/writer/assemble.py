@@ -68,6 +68,9 @@ TECHNICAL_LABEL = re.compile(r"^[A-Za-z][a-z]+(?:[A-Z][a-z0-9]+)+$")
 MAX_PAGES = 60  # a printed manual of at most this many A4 pages (two functions a page)
 ARTICLES_PER_PAGE = 2
 FIXED_PAGES = 14  # cover, small sections, reference table, FAQ and the annex
+# the PPTX (at most 100 slides) also holds the cover, the nine sections, the reference
+# tables (about one slide a ten functions) and the FAQ
+MAX_FUNCTIONS = 80
 RESULT_STEP = "Natija rasmda ko'rsatilgan."
 OMITTED_REASON = "asosiy funksiyalar ro'yxatiga kirmadi (yo'riqnoma {pages} varoqdan oshmasin)"
 
@@ -81,6 +84,11 @@ def page_heading(state: State | None) -> str | None:
         return None
     text = RECORD_TAIL.sub("", match.group(1).replace('\\"', '"')).strip()
     return text or None
+
+
+def function_room(max_pages: int) -> int:
+    """How many functions a manual holds: two a PDF page, and the deck in 100 slides."""
+    return min((max_pages - FIXED_PAGES) * ARTICLES_PER_PAGE, MAX_FUNCTIONS)
 
 
 def one_picture(steps: list[StepText]) -> list[StepText]:
@@ -468,7 +476,7 @@ class ManualBuilder:
             usable.append(flow)
         if self.max_pages is None:
             return usable
-        room = (self.max_pages - FIXED_PAGES) * ARTICLES_PER_PAGE
+        room = function_room(self.max_pages)
         if len(usable) <= room:
             return usable
         pinned = [f for f in usable if f.stage != "core"]

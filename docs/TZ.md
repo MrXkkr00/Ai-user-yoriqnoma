@@ -254,7 +254,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - rasm yarim varoqqa sig'masa, kichraytirilmaydi: ustidan va tagidan eng kam ma'noli (bo'sh) qatorlar ozgina kesiladi (ko'pi bilan 25%, eni bo'yidan 2 baravargacha); rasmlar rangli qoladi;
   - shrift o'qishga qulay (PDF'da 12,5 pt), sarlavhalar o'rtada;
   - dasturchi uchun ma'lumot yo'q: model nomi, qamrov foizi, «tekshirilsin» belgisi, sahifa yo'llari, texnik xato sabablari faqat qamrov hisobotida.
-- **FR-R7. PPTX** (python-pptx): 16:9, muqova, funksiyasi bor har bo'lim uchun sarlavha slaydi, har slaydda bitta funksiya — sarlavha, bitta rasm (imkon qadar katta), «Vazifasi» va «Qanday bajariladi» izohi. 60–100 slayd (asosiy funksiyalar soni bo'yicha; ko'pi bilan 100). Standart formatlar: HTML, PDF, DOCX, PPTX.
+- **FR-R7. PPTX** (python-pptx): 16:9, PDF bilan bir xil qismlar — muqova, 9 bo'limning har biri uchun sarlavha slaydi (funksiyasi yo'q bo'lim «bu saytda bunday imkoniyat topilmadi» deydi), har slaydda bitta funksiya — sarlavha, bitta rasm (imkon qadar katta), «Vazifasi» va «Qanday bajariladi» izohi —, so'ng «Imkoniyatlar ma'lumotnomasi» jadvali va FAQ. 60–100 slayd: yozuvchi asosiy funksiyalarni ko'pi bilan 80 ta oladi, shunda hammasi 100 slaydga sig'adi. Standart formatlar: HTML, PDF, DOCX, PPTX.
 
 ### 4.5. Lokal dastur — Django (FR-L)
 

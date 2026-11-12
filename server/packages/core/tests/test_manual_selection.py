@@ -15,11 +15,14 @@ from yoriqnoma_core.writer import write_manual
 from yoriqnoma_core.writer.assemble import (
     ARTICLES_PER_PAGE,
     FIXED_PAGES,
+    MAX_FUNCTIONS,
     MAX_PAGES,
     RESULT_STEP,
+    function_room,
     one_picture,
 )
 from yoriqnoma_core.writer.providers import FakeProvider
+from yoriqnoma_core.writer.templates_uz import EMPTY_SECTION
 from yoriqnoma_schemas import (
     BBox,
     Blueprint,
@@ -194,7 +197,8 @@ def test_many_functions_fit_the_page_budget_in_menu_order(tmp_path: Path) -> Non
     groups = {"dashboard": 2, "docs": 70, "info": 60, "reports": 3}
     special = {"/info/p0": "technical", "/docs/p0": "empty"}
     manual = _write(make_site(tmp_path, groups, special))
-    room = (MAX_PAGES - FIXED_PAGES) * ARTICLES_PER_PAGE
+    room = function_room(MAX_PAGES)
+    assert room == min((MAX_PAGES - FIXED_PAGES) * ARTICLES_PER_PAGE, MAX_FUNCTIONS)
     start, core = _articles(manual, "start"), _articles(manual, "core")
     assert start == ["user.login"]  # sign-in first
     assert len(start) + len(core) == room
@@ -237,8 +241,6 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     deck = Presentation(str(result.files["pptx"]))
     slides = list(deck.slides)
     functions = 1 + 4  # sign-in and the pages without the 404 one
-    sections = 2  # «Boshlash» and «Asosiy ishlar»
-    assert len(slides) == 1 + sections + functions
     pictures = [
         sum(1 for sh in slide.shapes if sh.shape_type == MSO_SHAPE_TYPE.PICTURE) for slide in slides
     ]
@@ -246,6 +248,28 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     texts = " ".join(sh.text_frame.text for s in slides for sh in s.shapes if sh.has_text_frame)
     assert "docs 2-ro'yxat" in texts and re.search(rf"\b{SITE}\b", texts) is None
     assert "Qamrov" not in texts and "gemma" not in texts.lower()
+    # every section of the PDF is in the deck, the empty ones too, then the reference table
+    manual = load_json(run / "manual.json", Manual)
+    for section in manual.sections:
+        if section.stage != "unverified":
+            assert section.title in texts
+    assert EMPTY_SECTION in texts  # an empty section says so
+    tables = [sh for s in slides for sh in s.shapes if sh.has_table]
+    names = [tables[0].table.cell(i, 0).text for i in range(1, len(tables[0].table.rows))]
+    assert names == [e.page_title for e in manual.reference]
+
+
+def test_the_deck_stays_within_a_hundred_slides(tmp_path: Path) -> None:
+    from yoriqnoma_core.render import build_context
+    from yoriqnoma_core.render.pptx import MAX_SLIDES, plan_slides
+
+    run = make_site(tmp_path, {"docs": 70, "info": 60})
+    manual = _write(run)
+    capture = load_json(run / "capture" / "capture.json", CaptureRun)
+    ctx, _ = build_context(manual, capture, run / "capture", tmp_path / "html")
+    plan = plan_slides(ctx)
+    assert len(plan) + 1 <= MAX_SLIDES  # with the cover
+    assert sum(1 for p in plan if p[0] == "function") == function_room(MAX_PAGES)
 
 
 def test_the_manual_a_person_reads_has_no_developer_details(tmp_path: Path) -> None:
@@ -281,3 +305,12 @@ def test_print_pictures_lose_only_a_little_empty_top_and_bottom() -> None:
     kept = out.convert("L").crop((0, 0, 1280, 540)).getextrema()
     assert kept[0] == 0  # the table is kept whole: the empty bottom went
     assert trim_rows(Image.new("RGB", (1280, 500), "white")).size == (1280, 500)  # wide: untouched
+
+
+def test_reference_rows_are_spread_evenly_over_the_slides() -> None:
+    from yoriqnoma_core.render.pptx import _chunks
+
+    rows = [(f"Sahifa {i}", "Qisqa tavsif.") for i in range(31)]
+    parts = _chunks(rows, 15, (30, 100))
+    assert len(parts) == 3 and [len(p) for p in parts] == [11, 11, 9]
+    assert [r for p in parts for r in p] == rows  # nothing lost, the order kept

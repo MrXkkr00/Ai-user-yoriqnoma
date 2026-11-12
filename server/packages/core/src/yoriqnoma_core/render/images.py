@@ -141,9 +141,12 @@ def trim_rows(picture: Image.Image, max_aspect: float = 2.0, max_cut: float = 0.
             + sum(abs(a - b) for a, b in zip(row, row[1:], strict=False)) / len(row)
         )
     window = sum(detail[:keep])
-    best, best_top = window, 0
+    windows = [window]
     for top in range(1, height - keep + 1):
         window += detail[top + keep - 1] - detail[top - 1]
-        if window > best:
-            best, best_top = window, top
+        windows.append(window)
+    # the page's own title and toolbar sit at the top: when keeping them costs little
+    # (within a tenth of the best band), the highest band wins
+    best = max(windows)
+    best_top = next(top for top, w in enumerate(windows) if w >= 0.9 * best)
     return picture.crop((0, best_top, width, best_top + keep))
