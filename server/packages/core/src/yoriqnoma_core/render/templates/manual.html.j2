@@ -27,26 +27,26 @@
   <header class="cover">
     <h1>{{ manual.project }}: foydalanuvchi yo'riqnomasi</h1>
     <p class="lead">Rol: <strong>{{ manual.role_label }}</strong>. {{ manual.role_granted_by }}</p>
-    <p class="meta">Yaratilgan: {{ generated }} · Model: {{ manual.models | join(", ") }} · Qamrov: {{ coverage_total }}</p>
+    <p class="meta">Tayyorlangan: {{ generated }}</p>
   </header>
   {% for s in sections %}
-  <section id="{{ s.id }}" class="section{% if s.articles or s.stage in ('reference', 'faq') %} full{% endif %}">
+  <section id="{{ s.id }}" class="section">
     <h2>{{ s.title }}</h2>
     <p class="intro">{{ s.intro }}</p>
     {% if s.stage == "reference" %}
       <table class="ref">
-        <thead><tr><th>Sahifa</th><th>Manzil</th><th>Nima uchun</th><th>Asosiy elementlar</th></tr></thead>
+        <thead><tr><th>Sahifa</th><th>Nima uchun</th></tr></thead>
         <tbody>
-        {% for r in reference %}<tr><td>{{ r.page_title }}</td><td><code>{{ r.path }}</code></td><td>{{ r.purpose }}</td><td>{{ r.elements[:8] | join(", ") }}</td></tr>{% endfor %}
+        {% for r in reference %}<tr><td>{{ r.page_title }}</td><td>{{ r.purpose }}</td></tr>{% endfor %}
         </tbody>
       </table>
     {% elif s.stage == "faq" %}
-      {% for item in faq %}<details class="qa"><summary>{{ item.q }}</summary><p>{{ item.a }}</p></details>{% endfor %}
+      {% for item in faq %}<details class="qa" open><summary>{{ item.q }}</summary><p>{{ item.a }}</p></details>{% endfor %}
       {% if not faq %}<p class="muted">Savollar yo'q.</p>{% endif %}
     {% endif %}
     {% for a in s.articles %}
     <article id="{{ a.anchor }}" class="article">
-      <h3>{{ a.title }}{% if a.needs_review %} <span class="review" title="Matnni odam tekshirishi kerak">tekshirilsin</span>{% endif %}</h3>
+      <h3>{{ a.title }}</h3>
       <p class="purpose">{{ a.purpose }}</p>
       {% if a.steps %}
       <ol class="steps">
@@ -66,10 +66,9 @@
         </tbody>
       </table>
       {% endif %}
-      {% if a.notes %}<div class="notes"><strong>Eslatma:</strong><ul>{% for n in a.notes %}<li>{{ n }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if a.notes %}<div class="notes"><strong>Eslatma:</strong> <ul>{% for n in a.notes %}<li>{{ n }}</li>{% endfor %}</ul></div>{% endif %}
     </article>
     {% endfor %}
-    {% if s.empty_reason %}<p class="muted">({{ s.empty_reason }})</p>{% endif %}
   </section>
   {% endfor %}
 </main>

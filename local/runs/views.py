@@ -16,6 +16,7 @@ from projects.models import Project
 from projects.services import effective_blueprint, role_options
 from runs.models import InputRequest, Run
 from runs.services import (
+    DEFAULT_FORMATS,
     DeleteBlocked,
     RunError,
     answer_input,
@@ -55,7 +56,7 @@ def run_new(request: HttpRequest, pk: int) -> HttpResponse:
                         d["output"],
                         role,
                         d["model"] or cfg.ollama_model,
-                        d["formats"] or ["html", "pdf", "docx"],
+                        d["formats"] or list(DEFAULT_FORMATS),
                     )
                 )
         except RunError as exc:

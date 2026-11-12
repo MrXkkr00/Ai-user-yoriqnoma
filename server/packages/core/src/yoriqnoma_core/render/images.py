@@ -114,3 +114,36 @@ def render_step_image(
     img.save(png, optimize=True)
     img.save(webp, quality=82)
     return RenderedImage(png, webp, img.width, img.height, scale)
+
+
+def trim_rows(picture: Image.Image, max_aspect: float = 2.0, max_cut: float = 0.25) -> Image.Image:
+    """Cut a little off the top and bottom of a screenshot, where it says least.
+
+    A printed page holds two functions; a tall screenshot shrinks to a narrow picture there.
+    Rows that are nearly one colour (an empty area below a short table, a blank margin)
+    carry little, so the kept band is the one with the most detail. At most ``max_cut`` of
+    the height goes, and nothing is cut once the picture is ``max_aspect`` wide.
+    """
+    width, height = picture.size
+    keep = max(round(width / max_aspect), round(height * (1 - max_cut)))
+    if keep >= height:
+        return picture
+    gray = picture.convert("L").resize((min(width, 320), height))
+    pixels = gray.load()
+    assert pixels is not None
+    step = max(1, gray.width // 160)
+    detail = []
+    for y in range(height):
+        row = [int(pixels[x, y]) for x in range(0, gray.width, step)]  # type: ignore[arg-type]
+        detail.append(
+            max(row)
+            - min(row)
+            + sum(abs(a - b) for a, b in zip(row, row[1:], strict=False)) / len(row)
+        )
+    window = sum(detail[:keep])
+    best, best_top = window, 0
+    for top in range(1, height - keep + 1):
+        window += detail[top + keep - 1] - detail[top - 1]
+        if window > best:
+            best, best_top = window, top
+    return picture.crop((0, best_top, width, best_top + keep))

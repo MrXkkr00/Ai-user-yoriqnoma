@@ -14,12 +14,12 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 
-from yoriqnoma_core.render.images import RenderedImage, render_step_image
+from yoriqnoma_core.render.images import RenderedImage, render_step_image, trim_rows
 from yoriqnoma_core.writer.templates_uz import PATCHED_NOTE
 from yoriqnoma_schemas import CaptureRun, Manual, State, load_json
 
 TEMPLATES = Path(__file__).parent / "templates"
-DEFAULT_FORMATS = {"html", "pdf", "docx"}
+DEFAULT_FORMATS = {"html", "pdf", "docx", "pptx"}
 FORMATS = DEFAULT_FORMATS | {"tour", "gif"}  # tour: Driver.js; gif: one per article
 UZ_TZ = timezone(timedelta(hours=5), "UZT")  # Uzbekistan has no daylight saving time
 PRINT_MAX_WIDTH = 1100
@@ -106,6 +106,10 @@ def build_context(
     images = ImageCache(capture_dir, {s.id: s for s in capture.states}, html_dir / "images")
     sections = []
     for s in manual.sections:
+        if s.stage == "unverified":
+            # failed checks are for the developer: the coverage report lists them, the
+            # manual a person reads does not
+            continue
         articles = []
         for a in s.articles:
             steps = [
@@ -183,6 +187,9 @@ def _print_ctx(ctx: dict[str, Any], html_dir: Path) -> dict[str, Any]:
         if rel is None:
             with Image.open(source) as opened:
                 picture = opened.convert("RGB")
+            # two functions a page: a little of the emptiest top/bottom goes, so the picture
+            # prints wider instead of smaller
+            picture = trim_rows(picture)
             if picture.width > PRINT_MAX_WIDTH:
                 height = round(picture.height * PRINT_MAX_WIDTH / picture.width)
                 picture = picture.resize((PRINT_MAX_WIDTH, height), Image.Resampling.LANCZOS)
@@ -326,6 +333,10 @@ def build(run_dir: Path, formats: set[str] | None = None) -> RenderResult:
         from yoriqnoma_core.render.docx import build_docx
 
         result.files["docx"] = build_docx(manual, ctx, out_dir / "manual.docx")
+    if "pptx" in wanted:
+        from yoriqnoma_core.render.pptx import build_pptx
+
+        result.files["pptx"] = build_pptx(manual, ctx, out_dir / "manual.pptx")
     if "tour" in wanted:
         from yoriqnoma_core.render.tour import build_tours
 

@@ -270,10 +270,11 @@ class NewRunForm(forms.Form):
             ("html", "HTML"),
             ("pdf", "PDF"),
             ("docx", "DOCX"),
+            ("pptx", "PowerPoint (har slaydda bitta funksiya)"),
             ("tour", "Interaktiv tur (Driver.js)"),
             ("gif", "GIF (har vazifa uchun)"),
         ],
-        initial=["html", "pdf", "docx"],
+        initial=["html", "pdf", "docx", "pptx"],
     )
 
     def __init__(self, *args: Any, role_choices: list[tuple[str, str]], **kwargs: Any) -> None:

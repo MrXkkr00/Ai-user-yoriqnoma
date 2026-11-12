@@ -1,4 +1,4 @@
-"""DOCX (TZ FR-R4): headings, numbered steps, images (15 cm) with captions, TOC field, tables."""
+"""DOCX (TZ FR-R4): centered headings, numbered steps, one picture a function, TOC, tables."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
-from yoriqnoma_core.render import coverage_line
 from yoriqnoma_schemas import Manual
 
 
@@ -50,23 +49,25 @@ def build_docx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
     document = Document()
     style = document.styles["Normal"]
     style.font.name = "Calibri"
-    style.font.size = Pt(11)
-    document.add_heading(f"{manual.project}: foydalanuvchi yo'riqnomasi", level=0)
-    document.add_paragraph(f"Rol: «{manual.role_label}». {manual.role_granted_by}")
-    document.add_paragraph(f"Qamrov: {coverage_line(manual)}. Model: {', '.join(manual.models)}.")
-    document.add_heading("Mundarija", level=1)
+    style.font.size = Pt(12.5)
+    center = WD_ALIGN_PARAGRAPH.CENTER
+    document.add_heading(
+        f"{manual.project}: foydalanuvchi yo'riqnomasi", level=0
+    ).alignment = center
+    lead = document.add_paragraph(f"Rol: «{manual.role_label}». {manual.role_granted_by}")
+    lead.alignment = center
+    document.add_heading("Mundarija", level=1).alignment = center
     _toc(document)
-    figure = 0
+    # one function follows another: a page break only after the table of contents
+    document.add_page_break()  # type: ignore[no-untyped-call]
     for section in ctx["sections"]:
-        if section["articles"] or section["stage"] in {"reference", "faq"}:
-            document.add_page_break()  # type: ignore[no-untyped-call]
-        document.add_heading(section["title"], level=1)
+        document.add_heading(section["title"], level=1).alignment = center
         document.add_paragraph(section["intro"])
         if section["stage"] == "reference":
             _table(
                 document,
-                ["Sahifa", "Manzil", "Nima uchun"],
-                [[r.page_title, r.path, r.purpose] for r in ctx["reference"]],
+                ["Sahifa", "Nima uchun"],
+                [[r.page_title, r.purpose] for r in ctx["reference"]],
             )
         if section["stage"] == "faq":
             for item in ctx["faq"]:
@@ -74,21 +75,15 @@ def build_docx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
                 p.add_run(item.q).bold = True
                 document.add_paragraph(item.a)
         for article in section["articles"]:
-            title = article["title"] + (" (tekshirilsin)" if article["needs_review"] else "")
-            document.add_heading(title, level=2)
+            document.add_heading(article["title"], level=2).alignment = center
             document.add_paragraph(article["purpose"])
             for step in article["steps"]:
                 document.add_paragraph(step["text"], style="List Number")
                 img = step.get("img")
                 if img and Path(img["path"]).is_file():
-                    figure += 1
-                    # 13 cm wide: two functions with their pictures fit an A4 page
-                    document.add_picture(str(img["path"]), width=Cm(13))
-                    cap = document.add_paragraph(
-                        f"{figure}-rasm. {article['title']}, {step['n']}-qadam"
-                    )
-                    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    cap.runs[0].italic = True
+                    # 12.5 cm wide: two functions with their pictures fit an A4 page
+                    document.add_picture(str(img["path"]), width=Cm(12.5))
+                    document.paragraphs[-1].alignment = center
             if article["statuses"]:
                 _table(
                     document,

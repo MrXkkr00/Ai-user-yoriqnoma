@@ -225,7 +225,13 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   9. Xatolar va FAQ
 
   Yo'riqnoma boshida qaysi rol uchun yozilgani va bu rolni kim beradi (masalan, «Sotuv menejeri» rolini sayt administratori beradi) aytiladi.
-- **FR-W5. Faqat tasdiqlangan flow'lar.** Yo'riqnomaga faqat `verified` flow'lar kiradi. `failed` flow'lar "Tekshirilmagan" ilovasiga tushadi.
+- **FR-W5. Faqat tasdiqlangan flow'lar.** Yo'riqnomaga faqat `verified` flow'lar kiradi. `failed` flow'lar va ularning texnik sabablari faqat qamrov hisobotida (`coverage_report.html`) ko'rsatiladi; odam o'qiydigan HTML, PDF, DOCX va PPTX'da ular yo'q (`manual.json` da "unverified" bo'limi sifatida saqlanadi).
+- **FR-W8. Asosiy funksiyalar va tartib** (barcha yo'riqnomalar uchun umumiy qoida):
+  - funksiya nomi — saytdagi menyu yorlig'i (qisqa nom); saytning hamma sahifadagi umumiy sarlavhasi («IHMA Inson» kabi) nom sifatida ishlatilmaydi;
+  - sayt xato sahifasini (404, 403, «sahifa topilmadi») ko'rsatgan funksiya va rasm yo'riqnomaga kirmaydi;
+  - funksiyalar ko'p bo'lsa, PDF 60 varoqdan oshmasligi uchun faqat asosiylari olinadi: menyu guruhlari navbat bilan joy oladi, bo'sh ro'yxat va tarjima qilinmagan texnik nomli sahifalar birinchi bo'lib chiqadi; har bir chiqarilgan funksiya sababi bilan qamrov hisobotiga yoziladi;
+  - tartib: ro'yxatdan o'tish va kirish, keyin saytdagi menyu tartibi; bog'liq vazifa o'zidan oldingisidan keyin keladi;
+  - har funksiyaga bitta rasm (shu ekrandagi barcha belgilar bilan).
 - **FR-W6. Qamrov hisoboti.**
   - Foiz hisoblanadi: maqsadli rol yo'llari, formalar, tugmalar, amallar, statuslar bo'yicha.
   - Qamralmaganlar ro'yxati sababi bilan chiqariladi.
@@ -243,6 +249,12 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - **FR-R3. PDF.** Playwright `page.pdf()` orqali: A4, sahifa raqamlari. WeasyPrint ishlatilmaydi, chunki Windows'da GTK talab qiladi.
 - **FR-R4. DOCX.** python-docx orqali: sarlavha uslublari, rasmlar va izohlar, mundarija maydoni.
 - **FR-R5. Qamrov hisoboti** `coverage_report.html` ko'rinishida.
+- **FR-R6. Odam o'qiydigan ko'rinish** (barcha yo'riqnomalar uchun umumiy qoida):
+  - PDF 30–60 A4 varoq, har varaqda 2 ta funksiya; funksiyalar uzluksiz ketadi (bo'lim uchun yangi varoq ochilmaydi, katta bo'sh joy qolmaydi);
+  - rasm yarim varoqqa sig'masa, kichraytirilmaydi: ustidan va tagidan eng kam ma'noli (bo'sh) qatorlar ozgina kesiladi (ko'pi bilan 25%, eni bo'yidan 2 baravargacha); rasmlar rangli qoladi;
+  - shrift o'qishga qulay (PDF'da 12,5 pt), sarlavhalar o'rtada;
+  - dasturchi uchun ma'lumot yo'q: model nomi, qamrov foizi, «tekshirilsin» belgisi, sahifa yo'llari, texnik xato sabablari faqat qamrov hisobotida.
+- **FR-R7. PPTX** (python-pptx): 16:9, muqova, funksiyasi bor har bo'lim uchun sarlavha slaydi, har slaydda bitta funksiya — sarlavha, bitta rasm (imkon qadar katta), «Vazifasi» va «Qanday bajariladi» izohi. 60–100 slayd (asosiy funksiyalar soni bo'yicha; ko'pi bilan 100). Standart formatlar: HTML, PDF, DOCX, PPTX.
 
 ### 4.5. Lokal dastur — Django (FR-L)
 

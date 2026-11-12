@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
 from PIL import Image
 from pydantic import HttpUrl
 
+from yoriqnoma_core.render import build
 from yoriqnoma_core.writer import write_manual
 from yoriqnoma_core.writer.assemble import (
     ARTICLES_PER_PAGE,
@@ -32,6 +34,7 @@ from yoriqnoma_schemas import (
     Step,
     StepText,
     Target,
+    load_json,
     save_json,
 )
 
@@ -51,7 +54,7 @@ FIELD = Element(
 
 def _png(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (16, 10), "white").save(path)
+    Image.new("RGB", (640, 400), "white").save(path)
 
 
 def make_site(tmp: Path, groups: dict[str, int], special: dict[str, str] | None = None) -> Path:
@@ -188,7 +191,7 @@ def test_error_screens_are_left_out_and_reported(tmp_path: Path) -> None:
 
 
 def test_many_functions_fit_the_page_budget_in_menu_order(tmp_path: Path) -> None:
-    groups = {"dashboard": 2, "docs": 50, "info": 40, "reports": 3}
+    groups = {"dashboard": 2, "docs": 70, "info": 60, "reports": 3}
     special = {"/info/p0": "technical", "/docs/p0": "empty"}
     manual = _write(make_site(tmp_path, groups, special))
     room = (MAX_PAGES - FIXED_PAGES) * ARTICLES_PER_PAGE
@@ -206,7 +209,7 @@ def test_many_functions_fit_the_page_budget_in_menu_order(tmp_path: Path) -> Non
     assert core == [fid for fid in nav if fid in core]
     omitted = [i for i in manual.coverage.items if i.kind == "omitted"]
     assert len(omitted) == sum(groups.values()) - len(core)
-    assert all("50 varoq" in (i.reason or "") for i in omitted)
+    assert all(f"{MAX_PAGES} varoq" in (i.reason or "") for i in omitted)
     assert len(manual.reference) == len(core) + 1  # the pages of the chosen functions and "/"
 
 
@@ -222,3 +225,59 @@ def test_one_picture_a_function_with_all_markers_of_its_screen() -> None:
     assert out[1].markers == [1, 2]
     assert [st.n for st in out] == [1, 2, 3]
     assert RESULT_STEP not in [st.text for st in out]  # no picture left for "see the result"
+
+
+def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+    run = make_site(tmp_path, {"docs": 3, "reports": 2}, {"/docs/p1": "404"})
+    _write(run)
+    result = build(run, {"pptx"})
+    deck = Presentation(str(result.files["pptx"]))
+    slides = list(deck.slides)
+    functions = 1 + 4  # sign-in and the pages without the 404 one
+    sections = 2  # «Boshlash» and «Asosiy ishlar»
+    assert len(slides) == 1 + sections + functions
+    pictures = [
+        sum(1 for sh in slide.shapes if sh.shape_type == MSO_SHAPE_TYPE.PICTURE) for slide in slides
+    ]
+    assert pictures.count(1) == functions and set(pictures) == {0, 1}
+    texts = " ".join(sh.text_frame.text for s in slides for sh in s.shapes if sh.has_text_frame)
+    assert "docs 2-ro'yxat" in texts and re.search(rf"\b{SITE}\b", texts) is None
+    assert "Qamrov" not in texts and "gemma" not in texts.lower()
+
+
+def test_the_manual_a_person_reads_has_no_developer_details(tmp_path: Path) -> None:
+    run = make_site(tmp_path, {"docs": 2})
+    path = run / "capture" / "capture.json"
+    capture = load_json(path, CaptureRun)
+    for result in capture.flows:  # a check that failed: its technical reason is for the developer
+        if result.flow_id == "user.page.docs_p1":
+            result.status = "failed"
+            result.reason = "2-qadam (expect_url /docs/p1): kutilgan sahifa ochilmadi"
+    save_json(path, capture)
+    manual = _write(run)
+    html = (build(run, {"html"}).files["html"]).read_text(encoding="utf-8")
+    for developer in ("Model:", "Qamrov:", "tekshirilsin", "expect_url", "Tekshirilmagan"):
+        assert developer not in html
+    report = [i for i in manual.coverage.items if i.kind == "omitted"]
+    assert any("expect_url" in (i.reason or "") for i in report)  # it is in the coverage report
+
+
+def test_print_pictures_lose_only_a_little_empty_top_and_bottom() -> None:
+    from PIL import ImageDraw
+
+    from yoriqnoma_core.render.images import trim_rows
+
+    picture = Image.new("RGB", (1280, 800), "white")
+    draw = ImageDraw.Draw(picture)
+    for y in range(40, 560, 20):  # a table at the top; the rest of the page is empty
+        draw.line((20, y, 1260, y), fill="black")
+    draw.text((30, 45), "Arizalar", fill="black")
+    out = trim_rows(picture)
+    assert out.size == (1280, 640)  # 2:1 at most, a fifth of the height cut
+    assert out.getbbox() is not None
+    kept = out.convert("L").crop((0, 0, 1280, 540)).getextrema()
+    assert kept[0] == 0  # the table is kept whole: the empty bottom went
+    assert trim_rows(Image.new("RGB", (1280, 500), "white")).size == (1280, 500)  # wide: untouched

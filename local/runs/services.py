@@ -50,8 +50,8 @@ from yoriqnoma_local.keys import decrypt, encrypt, pseudonym_key
 from yoriqnoma_schemas import Blueprint, CaptureRun, load_json, save_json
 
 T = TypeVar("T")
-FORMATS = ("html", "pdf", "docx", "tour", "gif")
-DEFAULT_FORMATS = ("html", "pdf", "docx")
+FORMATS = ("html", "pdf", "docx", "pptx", "tour", "gif")
+DEFAULT_FORMATS = ("html", "pdf", "docx", "pptx")
 # Sites without code (modes 3, 4): every link of the site is followed (two samples of each
 # page template), and the agent then picks the tasks worth a manual.
 DISCOVERY_MAX_PAGES = 150
@@ -659,6 +659,7 @@ def run_files(run: Run) -> list[dict[str, Any]]:
         ("dist/html/index.html", "Yo'riqnoma (HTML)"),
         ("dist/manual.pdf", "PDF"),
         ("dist/manual.docx", "DOCX"),
+        ("dist/manual.pptx", "PowerPoint (PPTX)"),
         ("dist/coverage_report.html", "Qamrov hisoboti"),
         ("dist/changelog.md", "O'zgarishlar ro'yxati (oldingi natijaga nisbatan)"),
         ("dist/tour/tour.js", "Interaktiv tur: tour.js (Driver.js)"),

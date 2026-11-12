@@ -35,26 +35,36 @@ th { background: #f2f4f7; }
 code { background: #f2f4f7; padding: 0.05rem 0.3rem; border-radius: 4px; }
 mark { background: #ffe58f; }
 @media (max-width: 860px) { body { display: block; } .toc { position: static; width: auto; height: auto; } main { padding: 1rem; } }
+/* headings in the middle, on screen and on paper */
+.cover, .cover h1, .section h2, .article h3 { text-align: center; }
+figure { text-align: center; }
 @media print {
   .toc, #q { display: none; }
-  body { display: block; background: #fff; font-size: 10pt; line-height: 1.4; }
+  body { display: block; background: #fff; font-size: 12.5pt; line-height: 1.45; }
   main { max-width: none; padding: 0; }
-  /* a section with content starts a page; an empty one ("not found on this site") does not */
-  .section { border: 0; margin-top: 4mm; padding-top: 0; }
-  .section.full { break-before: page; margin-top: 0; }
-  .section h2 { font-size: 15pt; margin: 0 0 2mm; }
-  .intro { margin: 0 0 3mm; }
-  /* two functions a page: a function is at most half of the A4 page's 263 mm */
-  .article { margin: 0 0 6mm; break-inside: avoid; }
-  .article h3 { font-size: 12.5pt; margin: 0 0 1mm; }
-  .purpose { margin: 0 0 1.5mm; }
-  .steps { margin: 0; padding-left: 5mm; }
-  .steps li { margin-bottom: 1mm; }
-  .steps p { margin: 0 0 1mm; }
+  .cover { margin: 0 0 5mm; }
+  .cover h1 { font-size: 22pt; margin: 0 0 2mm; }
+  .lead { font-size: 13pt; margin: 0 0 1mm; }
+  /* one function follows another: no page is started for a section, no page left half empty */
+  .section { border: 0; margin: 5mm 0 0; padding: 0; }
+  .section h2 { font-size: 18pt; margin: 0 0 1.5mm; break-after: avoid; }
+  .intro { margin: 0 0 4mm; break-after: avoid; break-inside: avoid; }
+  /* two functions a page: a function takes at most half of the A4 page's 263 mm */
+  .article { margin: 0 0 5mm; break-inside: avoid; }
+  .article h3 { font-size: 15pt; margin: 0 0 1mm; }
+  .purpose { margin: 0 0 1mm; }
+  .steps { margin: 0; padding-left: 6mm; }
+  .steps li { margin-bottom: 0.5mm; }
+  .steps p { margin: 0 0 0.5mm; }
   figure { margin: 1mm 0 0; }
-  figure img { width: auto; height: auto; max-width: 100%; max-height: 80mm; box-shadow: none; }
-  .notes { padding: 1mm 3mm; margin-top: 1.5mm; }
-  .notes ul { margin: 0; }
-  .article, figure, tr { break-inside: avoid; }
+  figure img { width: auto; height: auto; max-width: 100%; max-height: 66mm; box-shadow: none; }
+  /* the notes run on in one paragraph: a list of three lines would push a function past half a page */
+  .notes { padding: 1mm 3mm; margin-top: 1mm; font-size: 11.5pt; line-height: 1.35; }
+  .notes ul { display: inline; margin: 0; padding: 0; }
+  .notes li { display: inline; }
+  .notes li + li::before { content: " • "; }
+  table.ref th, table.ref td { padding: 1mm 2mm; }
+  .article, figure, tr, .qa { break-inside: avoid; }
+  .qa summary { break-after: avoid; }
   a { color: inherit; text-decoration: none; }
 }

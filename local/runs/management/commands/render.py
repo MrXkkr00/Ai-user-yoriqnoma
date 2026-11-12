@@ -10,11 +10,11 @@ from yoriqnoma_core.pipeline import run_render
 
 
 class Command(BaseCommand):
-    help = "manual.json dan HTML, PDF va DOCX tayyorlaydi"
+    help = "manual.json dan HTML, PDF, DOCX va PPTX tayyorlaydi"
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--run", type=int, required=True)
-        parser.add_argument("--formats", default="html,pdf,docx")
+        parser.add_argument("--formats", default="html,pdf,docx,pptx")
 
     def handle(self, *args: Any, **opts: Any) -> None:
         run = run_by_id(opts["run"])

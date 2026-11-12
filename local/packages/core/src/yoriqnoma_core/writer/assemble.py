@@ -65,7 +65,7 @@ EMPTY_DATA = re.compile(
 )
 # a menu label left untranslated by the site's developers ("TaskClassification")
 TECHNICAL_LABEL = re.compile(r"^[A-Za-z][a-z]+(?:[A-Z][a-z0-9]+)+$")
-MAX_PAGES = 50  # a printed manual of at most this many A4 pages (two functions a page)
+MAX_PAGES = 60  # a printed manual of at most this many A4 pages (two functions a page)
 ARTICLES_PER_PAGE = 2
 FIXED_PAGES = 14  # cover, small sections, reference table, FAQ and the annex
 RESULT_STEP = "Natija rasmda ko'rsatilgan."
@@ -167,6 +167,7 @@ class ManualBuilder:
         self.notes: list[str] = []
         self.omitted: list[tuple[str, str]] = []  # (title, reason) of verified flows left out
         self.kept_paths: set[str] | None = None  # pages of the chosen functions, when cut
+        self.page_purposes: dict[str, str] = {}  # page -> what its article says it is for
         self.titles: dict[str, str] = {}
         pages_of_title: dict[str, set[str]] = {}
         for state in capture.states:
@@ -343,6 +344,8 @@ class ManualBuilder:
             known=self._known(states),
         )
         purpose = answer.purpose if answer else f"Bu bo'limda «{title}» vazifasi ko'rsatilgan."
+        if answer and flow.action == "view":
+            self.page_purposes.setdefault(self.flow_path(flow), purpose)
         notes = list(answer.notes) if answer else []
         if result.stopped_at_confirm:
             notes.append(tpl.STOPPED_NOTE)
@@ -609,6 +612,10 @@ class ManualBuilder:
             faq=faq,
         )
         manual.coverage = compute(self.bp, self.capture, manual)
+        for flow in self.ordered(failed):
+            reason = results[flow.id].reason or "sabab yozilmagan"
+            title = self.display_title(flow, self._states_of(results[flow.id]))
+            self.omitted.append((title, f"tekshiruvdan o'tmadi: {reason}"))
         manual.coverage.items += [
             CoverageItem(kind="omitted", key=title, covered=False, reason=reason)
             for title, reason in self.omitted
@@ -671,7 +678,8 @@ class ManualBuilder:
         )
         purposes = {p.path: p.purpose for p in (answer.pages if answer else [])}
         for entry in entries:
-            entry.purpose = purposes.get(entry.path, "—")
+            # the model may skip a page (or the whole answer): the article about it says it
+            entry.purpose = purposes.get(entry.path) or self.page_purposes.get(entry.path, "—")
         return sorted(entries, key=lambda e: normalize_uz(e.page_title)), common
 
     async def _faq(self, failed: list[Flow], results: dict[str, FlowResult]) -> list[QA]:
