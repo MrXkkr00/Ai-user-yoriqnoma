@@ -17,6 +17,7 @@ from playwright.async_api import BrowserContext
 from playwright.async_api import Error as PlaywrightError
 
 from yoriqnoma_core.explorer.firewall import Firewall
+from yoriqnoma_core.safety.url_guard import site_root
 from yoriqnoma_schemas import Blueprint
 
 ADMIN_MARKERS = re.compile(
@@ -44,7 +45,7 @@ HAS_PASSWORD = "() => !!document.querySelector('input[type=password]')"
 async def privilege_check(
     context: BrowserContext, firewall: Firewall, bp: Blueprint, role: str, base_url: str
 ) -> None:
-    base = base_url.rstrip("/")
+    base = site_root(base_url)
     page = await context.new_page()
     firewall.probe = True
     try:

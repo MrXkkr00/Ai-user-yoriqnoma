@@ -13,9 +13,22 @@ from yoriqnoma_core.safety.pii import (
     mask_text,
 )
 from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine, RequestContext
-from yoriqnoma_core.safety.url_guard import HostGuard, UrlBlocked, check_url
+from yoriqnoma_core.safety.url_guard import HostGuard, UrlBlocked, check_url, site_root
 from yoriqnoma_core.text_uz import contains_word, normalize_uz
 from yoriqnoma_schemas import Policy
+
+
+@pytest.mark.parametrize(
+    ("base", "root"),
+    [
+        ("https://site.uz/home?version=0.1.1", "https://site.uz"),
+        ("https://site.uz/", "https://site.uz"),
+        ("http://127.0.0.1:8800/app/orders", "http://127.0.0.1:8800"),
+    ],
+)
+def test_site_root_drops_the_entry_page(base: str, root: str) -> None:
+    assert site_root(base) == root
+    assert site_root(base) + "/documents/list" == root + "/documents/list"
 
 
 def public_dns(host: str) -> list[str]:

@@ -42,6 +42,9 @@ class ExploreOptions(BaseModel):
     pseudonym_scope: str = ""  # update runs reuse the first run's scope (T30)
     pseudonym_key: SecretBytes  # HMAC key for stable fakes; never written anywhere
     step_timeout_ms: int = 8000
+    # opening a page takes longer than a single action, above all on a slow site that signs
+    # the user in on another host; the navigation timeout is kept separate for that reason
+    page_timeout_ms: int = 45000
     org_domains: list[str] = Field(default_factory=list)  # extra domains of the organization
     # exact sign-in hosts of a single sign-on site, named by the user (safety/sso.py); local only
     trusted_hosts: list[str] = Field(default_factory=list)

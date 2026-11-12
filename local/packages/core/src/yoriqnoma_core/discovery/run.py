@@ -44,6 +44,7 @@ from yoriqnoma_core.explorer.options import (
 )
 from yoriqnoma_core.explorer.privilege import PrivilegedAccountError, privilege_check
 from yoriqnoma_core.explorer.steps import StepContext, StepExecutor, StepFailed
+from yoriqnoma_core.safety.url_guard import site_root
 from yoriqnoma_core.writer.providers.base import LLMProvider
 from yoriqnoma_schemas import Blueprint, Form
 
@@ -163,7 +164,7 @@ def provisional(base_url: str, role: str, self_signup: bool, admin_paths: list[s
     """A minimal blueprint for the privilege check: the admin paths that must stay shut."""
     empty = CrawlResult()
     for path in admin_paths:
-        empty.pages[path] = PageSeen(url=base_url.rstrip("/") + path, template=path, title="")
+        empty.pages[path] = PageSeen(url=site_root(base_url) + path, template=path, title="")
     return build(
         base_url=base_url,
         project="probe",

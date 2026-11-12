@@ -29,6 +29,9 @@ CAPTCHA_HINTS = ("captcha", "recaptcha", "hcaptcha", "turnstile", "g-recaptcha")
 @dataclass
 class AuthForms:
     login: tuple[str, Form] | None = None  # (page path, form)
+    # where the login form really lives: the redirect target when the page sends the guest
+    # on (single sign-on). The sign-in check asks for a page other than this one.
+    login_final: str = ""
     register: tuple[str, Form] | None = None
     register_raw: dict[str, Any] = field(default_factory=dict)
     # how the site confirms an email: filled in when the scout signs up (code form or link)
@@ -61,6 +64,7 @@ async def find_auth_forms(crawl: CrawlResult, provider: LLMProvider | None = Non
             form_id = f"{page.template.strip('/').replace('/', '_') or 'home'}_{raw['index']}"
             if kind == "login" and found.login is None:
                 found.login = (page.template, to_form(raw, page.template, form_id))
+                found.login_final = page.redirected_to or page.template
             elif kind == "register" and found.register is None:
                 found.register = (page.template, to_form(raw, page.template, form_id))
                 found.register_raw = raw
@@ -117,7 +121,12 @@ def auth_flows(role: str, forms: AuthForms, *, verify_email: bool) -> list[Flow]
         path, form = forms.login
         steps = [Step(action="goto", path=path), *fill_steps(form, login=True)]
         steps.append(Step(action="click", target=form.submit))
-        steps.append(Step(action="expect_url", path=f"re:^(?!.*{path.rstrip('/')}/?$).*"))
+        # signed in = the site no longer shows the login page. The login page's own path is
+        # the redirect target when sign-in happens on another host; "/" says nothing, so then
+        # the step is left out instead of asking for a page no URL can match.
+        away = (forms.login_final or path).rstrip("/")
+        if away:
+            steps.append(Step(action="expect_url", path=f"re:^(?!.*{away}/?$).*"))
         flows.append(
             Flow(
                 id=f"{role}.login",

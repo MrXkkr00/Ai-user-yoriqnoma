@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict
 from yoriqnoma_core.discovery.kit import ScoutKit
 from yoriqnoma_core.discovery.urls import clean_url, path_of
 from yoriqnoma_core.explorer.options import CancelToken, ProgressSink
-from yoriqnoma_core.explorer.steps import locate
+from yoriqnoma_core.explorer.steps import StepFailed, locate
 from yoriqnoma_core.safety.policy_engine import ClickContext
 from yoriqnoma_core.writer.providers.base import LLMProvider, LLMRequest, ProviderError
 from yoriqnoma_schemas import Element, Flow, Stage, State, Step, Target
@@ -241,7 +241,9 @@ class Agent:
                 )
                 await locator.select_option(label=choice)
                 return Step(action="select", target=target, data="fake:option")
-        except PlaywrightError as exc:
+        except (PlaywrightError, StepFailed) as exc:
+            # a row or button the page has since dropped: this one tool call is lost, the
+            # discovery goes on (never the whole run)
             self.result.notes.append(
                 f"agent: {act.tool} bajarilmadi: {str(exc).splitlines()[0][:120]}"
             )

@@ -75,6 +75,9 @@ class BrowserSession:
             device_scale_factor=self.opts.device_scale_factor,
         )
         context.set_default_timeout(self.opts.step_timeout_ms)
+        context.set_default_navigation_timeout(
+            max(self.opts.page_timeout_ms, self.opts.step_timeout_ms)
+        )
         firewall: Firewall = self._make_firewall()  # type: ignore[operator]
         await context.route("**/*", firewall.handle)
         page = await context.new_page()

@@ -18,6 +18,7 @@ from playwright.async_api import Locator, Page
 from yoriqnoma_core.explorer.datagen import DataGen, Identity
 from yoriqnoma_core.explorer.mailbox import Mailbox, MailTimeout
 from yoriqnoma_core.explorer.options import HumanInput
+from yoriqnoma_core.safety.url_guard import site_root
 from yoriqnoma_schemas import Step, Target
 
 OWN_RE = re.compile(r"\{own:([a-z_]+)_id\}")
@@ -166,7 +167,7 @@ class StepExecutor:
 
     async def _goto(self, step: Step) -> None:
         path = resolve_path(step.path or "/", self.ctx.current_objects)
-        response = await self.page.goto(self.ctx.base_url.rstrip("/") + path)
+        response = await self.page.goto(site_root(self.ctx.base_url) + path)
         if response is not None and response.status >= 400:
             raise StepFailed(f"sahifa ochilmadi: {path} ({response.status})")
         await self._wait()

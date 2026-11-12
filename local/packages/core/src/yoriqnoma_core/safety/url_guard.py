@@ -106,6 +106,16 @@ def check_url(url: str, *, allow_private: bool, resolver: Resolver | None = None
     return url.strip()
 
 
+def site_root(base_url: str) -> str:
+    """The site's address without path or query, for joining a path to.
+
+    The user may give a deep entry page ("https://site.uz/home?version=1"); a path of the
+    site is joined to the root, never to that page, or the address would be nonsense.
+    """
+    parts = urlsplit(base_url.strip())
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def same_origin(url: str, base_url: str) -> bool:
     a, b = urlsplit(url), urlsplit(base_url)
     return (a.scheme, a.hostname, a.port or _default_port(a.scheme)) == (

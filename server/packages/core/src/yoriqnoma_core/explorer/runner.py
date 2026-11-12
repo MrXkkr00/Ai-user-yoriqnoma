@@ -49,7 +49,7 @@ from yoriqnoma_core.explorer.steps import (
     describe_step,
 )
 from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine
-from yoriqnoma_core.safety.url_guard import HostGuard, check_url, same_origin
+from yoriqnoma_core.safety.url_guard import HostGuard, check_url, same_origin, site_root
 from yoriqnoma_schemas import (
     BlockedRequest,
     Blueprint,
@@ -616,7 +616,7 @@ class Runner:
                 patch = StatusPatch(entity.name, obj, entity.status_field, value)
                 acc.firewall.patches.append(patch)
                 try:
-                    await acc.page.goto(self.opts.base_url.rstrip("/") + path)
+                    await acc.page.goto(site_root(self.opts.base_url) + path)
                     acc.network.clear()
                     await self.capturer.snapshot(
                         acc.page,
@@ -739,7 +739,7 @@ class Runner:
                     entity = self.ledger.entity_for_path(urlsplit(link["href"]).path)
                     try:
                         acc.responses.clear()
-                        await page.goto(self.opts.base_url.rstrip("/") + link["href"])
+                        await page.goto(site_root(self.opts.base_url) + link["href"])
                         await self.capturer.settle(page)  # SPA data arrives after "load"
                         from_json = any(
                             "json" in ctype

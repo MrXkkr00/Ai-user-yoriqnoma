@@ -22,7 +22,7 @@ from yoriqnoma_core.discovery.js_routes import (
 from yoriqnoma_core.discovery.merge import merge
 from yoriqnoma_core.discovery.network_infer import ApiCall, infer_entities, json_key_names
 from yoriqnoma_core.discovery.urls import clean_url, template_path
-from yoriqnoma_schemas import Blueprint
+from yoriqnoma_schemas import Blueprint, Form, Target
 
 BASE = "https://shop.example.uz/"
 EXAMPLES = Path(__file__).resolve().parents[4] / "docs" / "schemas" / "examples"
@@ -258,6 +258,49 @@ def test_auth_flows_shape() -> None:
     login = next(f for f in flows if f.action == "login")
     assert login.requires == ["customer.register"]
     assert login.steps[-1].action == "expect_url" and login.steps[-1].path.startswith("re:")  # type: ignore[union-attr]
+
+
+def test_two_paths_with_one_slug_get_their_own_flow_ids() -> None:
+    """"/app/x-y" and "/app/x_y" slug to one id; the blueprint keeps them apart."""
+    import asyncio
+
+    guest, member = _crawls()
+    member.pages["/app/x-y"] = _page("/app/x-y", title="Birinchi")
+    member.pages["/app/x_y"] = _page("/app/x_y", title="Ikkinchi")
+    bp = build(
+        base_url=BASE,
+        project="shop",
+        role="manager",
+        role_label="Menejer",
+        self_signup=False,
+        guest=guest,
+        member=member,
+        js_pages=set(),
+        auth=asyncio.run(_auth(guest)),
+        signup_choices=[],
+        agent_flows=[],
+        probed_forms={},
+        verify_email=False,
+        extra_deny=[],
+        public_values=set(),
+    )
+    ids = [f.id for f in bp.flows]
+    assert len(ids) == len(set(ids))
+    assert {"manager.page.app_x_y", "manager.page.app_x_y_2"} <= set(ids)
+
+
+def test_login_check_uses_the_page_the_guest_is_sent_to() -> None:
+    """Single sign-on: the form is seen on "/", the check must name the real login page."""
+    forms = AuthForms(
+        login=("/", Form(id="home_0", page_path="/", fields=[], submit=Target(name="Kirish"))),
+        login_final="/Account/Login",
+    )
+    login = next(f for f in auth_flows("manager", forms, verify_email=False) if f.action == "login")
+    assert login.steps[-1].path == "re:^(?!.*/Account/Login/?$).*"
+    # no other page to name: a check that no URL can match is left out instead
+    forms.login_final = "/"
+    plain = next(f for f in auth_flows("manager", forms, verify_email=False) if f.action == "login")
+    assert all(s.action != "expect_url" for s in plain.steps)
 
 
 def test_merge_code_wins_and_adds_only_new() -> None:

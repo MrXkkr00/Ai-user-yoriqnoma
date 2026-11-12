@@ -194,6 +194,18 @@ def build(
         for f in flows:
             f.requires = [r for r in f.requires if not r.endswith(".register")]
     login_id = f"{role}.login" if any(f.action == "login" for f in flows) else None
+    used: set[str] = {f.id for f in flows}
+
+    def unique(flow_id: str) -> str:
+        """Two paths can slug to one id ("/" and "/home"); ids must stay unique."""
+        if flow_id not in used:
+            used.add(flow_id)
+            return flow_id
+        n = 2
+        while f"{flow_id}_{n}" in used:
+            n += 1
+        used.add(f"{flow_id}_{n}")
+        return f"{flow_id}_{n}"
 
     for page in pages:
         crawl = guest if page.access == "guest" else member
@@ -203,7 +215,7 @@ def build(
             continue
         flows.append(
             Flow(
-                id=_flow_id(flow_role, page.path),
+                id=unique(_flow_id(flow_role, page.path)),
                 title=_title(seen_page, public_values),
                 stage="start" if flow_role == "guest" else _stage(page.path),  # type: ignore[arg-type]
                 role=flow_role,
@@ -229,7 +241,7 @@ def build(
                 continue
             flows.append(
                 Flow(
-                    id=_flow_id(role, page.path, "form") + f"_{raw['index']}",
+                    id=unique(_flow_id(role, page.path, "form") + f"_{raw['index']}"),
                     title=f"«{form.submit.name}» — {_title(seen_page, public_values)}"[:120],
                     stage=_stage(page.path),  # type: ignore[arg-type]
                     role=role,
@@ -248,12 +260,11 @@ def build(
         forms.append(auth.register[1])
     if auth.login:
         forms.append(auth.login[1])
-    known = {f.id for f in flows}
     for flow in agent_flows:
-        if flow.id not in known:
+        if flow.id not in used:
             flow.requires = [login_id] if login_id else []
             flows.append(flow)
-            known.add(flow.id)
+            used.add(flow.id)
 
     calls = list(guest.api_calls) + (list(member.api_calls) if member else [])
     entities: list[Entity] = infer_entities(calls)
