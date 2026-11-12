@@ -261,7 +261,7 @@ def test_auth_flows_shape() -> None:
 
 
 def test_two_paths_with_one_slug_get_their_own_flow_ids() -> None:
-    """"/app/x-y" and "/app/x_y" slug to one id; the blueprint keeps them apart."""
+    """ "/app/x-y" and "/app/x_y" slug to one id; the blueprint keeps them apart."""
     import asyncio
 
     guest, member = _crawls()

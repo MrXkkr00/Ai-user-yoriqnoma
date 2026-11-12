@@ -30,6 +30,7 @@ KIND_UZ = {
     "action": "Amallar",
     "status": "Statuslar",
     "section": "Bo'limlar",
+    "omitted": "Yo'riqnomaga kiritilmagan",
     "total": "Umumiy",
 }
 
@@ -266,18 +267,32 @@ def render_coverage(manual: Manual, out_dir: Path) -> Path:
     return path
 
 
-def _gifs(ctx: dict[str, Any], gif_dir: Path) -> int:
+def _gifs(manual: Manual, images: ImageCache, gif_dir: Path) -> int:
+    """A GIF per article from the screen of each step.
+
+    The manual shows one picture a function (two functions a printed page); the GIF still
+    walks through every step, so its frames come from the steps' own screens.
+    """
     from yoriqnoma_core.render.gif import build_gif, gif_name
 
     if gif_dir.exists():
         shutil.rmtree(gif_dir)
     made = 0
-    for section in ctx["sections"]:
-        if section["stage"] in {"reference", "faq", "unverified"}:
+    for section in manual.sections:
+        if section.stage in {"reference", "faq", "unverified"}:
             continue
-        for article in section["articles"]:
-            frames = [(st["n"], st["img"]["path"]) for st in article["steps"] if st["img"]]
-            if build_gif(frames, gif_dir / gif_name(article["flow_id"])) is not None:
+        for article in section.articles:
+            frames: list[tuple[int, Path]] = []
+            last: tuple[str, tuple[int, ...]] | None = None
+            for st in article.steps:
+                state = images.states.get(st.state_id or "")
+                if state is None or (state.id, tuple(st.markers)) == last:
+                    continue
+                last = (state.id, tuple(st.markers))
+                img = images.get(state.id, st.image or state.images.get("clean"), st.markers)
+                if img:
+                    frames.append((st.n, img["path"]))
+            if build_gif(frames, gif_dir / gif_name(article.flow_id)) is not None:
                 made += 1
     return made
 
@@ -316,7 +331,7 @@ def build(run_dir: Path, formats: set[str] | None = None) -> RenderResult:
 
         result.files["tour"] = build_tours(manual, capture, out_dir)
     if "gif" in wanted:
-        made = _gifs(ctx, out_dir / "gif")
+        made = _gifs(manual, images, out_dir / "gif")
         if made:
             result.files["gif"] = out_dir / "gif"
     changelog = run_dir / "changelog.md"

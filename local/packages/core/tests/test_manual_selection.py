@@ -1,0 +1,224 @@
+"""A printed manual of the main functions: names, order, error screens, page budget."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+from pathlib import Path
+
+from PIL import Image
+from pydantic import HttpUrl
+
+from yoriqnoma_core.writer import write_manual
+from yoriqnoma_core.writer.assemble import (
+    ARTICLES_PER_PAGE,
+    FIXED_PAGES,
+    MAX_PAGES,
+    RESULT_STEP,
+    one_picture,
+)
+from yoriqnoma_core.writer.providers import FakeProvider
+from yoriqnoma_schemas import (
+    BBox,
+    Blueprint,
+    CaptureRun,
+    Element,
+    Flow,
+    FlowResult,
+    Manual,
+    Policy,
+    RoleInfo,
+    State,
+    Step,
+    StepText,
+    Target,
+    save_json,
+)
+
+NOW = datetime(2026, 11, 12, tzinfo=UTC)
+SITE = "Sayt"  # a single-page app: one <title> on every page
+NOT_FOUND = '- img "404"\n- heading "Opps!!!" [level=1]\n- heading "Sahifa topilmadi" [level=4]'
+EMPTY = '- table:\n  - row "Ma\'lumot topilmadi"'
+FIELD = Element(
+    marker=1,
+    role="textbox",
+    name="Login",
+    bbox=BBox(x=10, y=10, w=100, h=20),
+    selector=Target(label="Login"),
+    kind="input",
+)
+
+
+def _png(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (16, 10), "white").save(path)
+
+
+def make_site(tmp: Path, groups: dict[str, int], special: dict[str, str] | None = None) -> Path:
+    """A site whose menu has ``groups`` (segment -> number of pages), all titled «Sayt».
+
+    ``special`` marks a path as "404", "empty" or "technical" (an untranslated menu name).
+    """
+    special = special or {}
+    run = tmp / "run"
+    nav: list[dict[str, str]] = []
+    flows = [
+        Flow(
+            id="user.login",
+            title="Tizimga kirish",
+            stage="start",
+            role="user",
+            action="login",
+            source="s",
+            steps=[
+                Step(action="goto", path="/"),
+                Step(action="fill", target=Target(label="Login"), data="fake:email"),
+                Step(action="click", target=Target(role="button", name="Kirish")),
+                Step(action="expect_url", path="re:^(?!.*/login/?$).*"),
+            ],
+        )
+    ]
+    states: list[State] = []
+    results: list[FlowResult] = []
+
+    def state(sid: str, path: str, aria: str, step: int | None, elements: list[Element]) -> State:
+        for kind in ("clean", "som"):
+            _png(run / "capture" / "images" / f"{sid}_{kind}.png")
+        return State(
+            id=sid,
+            hash=sid,
+            url=f"https://site.uz{path}",
+            title=SITE,
+            flow_id=None,
+            step_index=step,
+            account="A",
+            images={"clean": f"images/{sid}_clean.png", "som": f"images/{sid}_som.png"},
+            elements=elements,
+            aria=aria,
+        )
+
+    login_states = [state(f"login{i}", "/", "", i, [FIELD]) for i in (1, 2, 3, 4)]
+    states += login_states
+    results.append(
+        FlowResult(flow_id="user.login", status="verified", state_ids=[s.id for s in login_states])
+    )
+    for head, count in groups.items():
+        for i in range(count):
+            path = f"/{head}/p{i}"
+            kind = special.get(path, "")
+            label = f"{head.title()}Page{i}List" if kind == "technical" else f"{head} {i}-ro'yxat"
+            nav.append({"label": label, "path": path})
+            fid = f"user.page.{head}_p{i}"
+            flows.append(
+                Flow(
+                    id=fid,
+                    title=SITE,
+                    stage="core",
+                    role="user",
+                    action="view",
+                    requires=["user.login"],
+                    source="s",
+                    steps=[Step(action="goto", path=path), Step(action="expect_url", path=path)],
+                )
+            )
+            aria = NOT_FOUND if kind == "404" else EMPTY if kind == "empty" else "- table"
+            sid = f"{head}{i}"
+            states.append(state(sid, path, aria, 1, []))
+            results.append(FlowResult(flow_id=fid, status="verified", state_ids=[sid]))
+    bp = Blueprint(
+        project="Sinov",
+        base_url=HttpUrl("https://site.uz/"),
+        source="discovered",
+        generated_at=NOW,
+        generator="test",
+        policy=Policy(target_role="user"),
+        roles=[
+            RoleInfo(id="guest", label="Mehmon", kind="guest", reason="r", source="s"),
+            RoleInfo(id="user", label="Foydalanuvchi", kind="role", reason="r", source="s"),
+        ],
+        flows=flows,
+        nav=nav,
+    )
+    save_json(run / "blueprint.json", bp)
+    save_json(
+        run / "capture" / "capture.json",
+        CaptureRun(
+            run_id="r",
+            blueprint_hash="h",
+            role="user",
+            base_url=HttpUrl("https://site.uz/"),
+            environment="staging",
+            started_at=NOW,
+            flows=results,
+            states=states,
+        ),
+    )
+    return run
+
+
+def _write(run: Path) -> Manual:
+    manual, _ = asyncio.run(write_manual(run, FakeProvider()))
+    return manual
+
+
+def _articles(manual: Manual, stage: str) -> list[str]:
+    section = next(s for s in manual.sections if s.stage == stage)
+    return [a.flow_id for a in section.articles]
+
+
+def test_functions_are_named_after_the_menu_not_the_site(tmp_path: Path) -> None:
+    manual = _write(make_site(tmp_path, {"docs": 3}))
+    core = next(s for s in manual.sections if s.stage == "core")
+    assert [a.title for a in core.articles] == [
+        "docs 0-ro'yxat",
+        "docs 1-ro'yxat",
+        "docs 2-ro'yxat",
+    ]
+    assert all(SITE not in a.title for s in manual.sections for a in s.articles)
+
+
+def test_error_screens_are_left_out_and_reported(tmp_path: Path) -> None:
+    manual = _write(make_site(tmp_path, {"docs": 3}, {"/docs/p1": "404"}))
+    assert "user.page.docs_p1" not in _articles(manual, "core")
+    omitted = [i for i in manual.coverage.items if i.kind == "omitted"]
+    assert [(i.key, i.reason) for i in omitted] == [
+        ("docs 1-ro'yxat", "sayt xato sahifasini ko'rsatdi (404/403)")
+    ]
+    assert all(e.path != "/docs/p1" for e in manual.reference)
+
+
+def test_many_functions_fit_the_page_budget_in_menu_order(tmp_path: Path) -> None:
+    groups = {"dashboard": 2, "docs": 50, "info": 40, "reports": 3}
+    special = {"/info/p0": "technical", "/docs/p0": "empty"}
+    manual = _write(make_site(tmp_path, groups, special))
+    room = (MAX_PAGES - FIXED_PAGES) * ARTICLES_PER_PAGE
+    start, core = _articles(manual, "start"), _articles(manual, "core")
+    assert start == ["user.login"]  # sign-in first
+    assert len(start) + len(core) == room
+    # every menu group is in the manual, the small ones whole
+    for head in groups:
+        assert any(f".{head}_" in fid for fid in core)
+    assert {f"user.page.reports_p{i}" for i in range(3)} <= set(core)
+    # an empty list and an untranslated menu name give way to the others
+    assert "user.page.docs_p0" not in core and "user.page.info_p0" not in core
+    # the site's menu order
+    nav = [f"user.page.{h}_p{i}" for h, n in groups.items() for i in range(n)]
+    assert core == [fid for fid in nav if fid in core]
+    omitted = [i for i in manual.coverage.items if i.kind == "omitted"]
+    assert len(omitted) == sum(groups.values()) - len(core)
+    assert all("50 varoq" in (i.reason or "") for i in omitted)
+    assert len(manual.reference) == len(core) + 1  # the pages of the chosen functions and "/"
+
+
+def test_one_picture_a_function_with_all_markers_of_its_screen() -> None:
+    steps = [
+        StepText(n=1, text="Sahifani oching.", image="a.png", state_id="a"),
+        StepText(n=2, text="Loginni yozing.", image="a.png", markers=[1], state_id="a"),
+        StepText(n=3, text="«Kirish» ni bosing.", image="a.png", markers=[2], state_id="a"),
+        StepText(n=4, text=RESULT_STEP, image="b.png", state_id="b"),
+    ]
+    out = one_picture(steps)
+    assert [st.image for st in out] == [None, "a.png", None]
+    assert out[1].markers == [1, 2]
+    assert [st.n for st in out] == [1, 2, 3]
+    assert RESULT_STEP not in [st.text for st in out]  # no picture left for "see the result"

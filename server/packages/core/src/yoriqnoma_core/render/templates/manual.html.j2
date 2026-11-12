@@ -30,7 +30,7 @@
     <p class="meta">Yaratilgan: {{ generated }} · Model: {{ manual.models | join(", ") }} · Qamrov: {{ coverage_total }}</p>
   </header>
   {% for s in sections %}
-  <section id="{{ s.id }}" class="section">
+  <section id="{{ s.id }}" class="section{% if s.articles or s.stage in ('reference', 'faq') %} full{% endif %}">
     <h2>{{ s.title }}</h2>
     <p class="intro">{{ s.intro }}</p>
     {% if s.stage == "reference" %}

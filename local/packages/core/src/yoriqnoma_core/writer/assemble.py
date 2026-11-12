@@ -23,6 +23,7 @@ from yoriqnoma_schemas import (
     Article,
     Blueprint,
     CaptureRun,
+    CoverageItem,
     Flow,
     FlowResult,
     Manual,
@@ -50,6 +51,25 @@ NAV_ROLES = {"link"}
 H1 = re.compile(r'heading "((?:[^"\\]|\\.)*)"\s*\[level=1\]')
 RECORD_TAIL = re.compile(r"\s*#\d+.*$")
 CONTACT = re.compile(r"@|\d[\d\s()+-]{6,}")  # an e-mail or a phone number is not a menu item
+# "«Saqlash» — Arizalar": the button part of a form flow's title
+BUTTON_PREFIX = re.compile(r"^(«[^»]*»\s*—\s*)")
+# the site answered with an error page: such a screen teaches nothing and is left out
+ERROR_PAGE = re.compile(
+    r'(?i)img "40[34]"|heading "[^"]*(?:\b40[34]\b|opps|oops|not found|sahifa topilmadi'
+    r"|страница не найдена|access denied|forbidden|доступ запрещ)"
+)
+# an empty list ("no data"): a real page, but a poor picture; kept only when there is room
+EMPTY_DATA = re.compile(
+    r"(?i)ma.lumot(?:lar)? (?:topilmadi|mavjud emas|yo.q)|hech narsa topilmadi|no data"
+    r"|no records|нет данных|ничего не найдено"
+)
+# a menu label left untranslated by the site's developers ("TaskClassification")
+TECHNICAL_LABEL = re.compile(r"^[A-Za-z][a-z]+(?:[A-Z][a-z0-9]+)+$")
+MAX_PAGES = 50  # a printed manual of at most this many A4 pages (two functions a page)
+ARTICLES_PER_PAGE = 2
+FIXED_PAGES = 14  # cover, small sections, reference table, FAQ and the annex
+RESULT_STEP = "Natija rasmda ko'rsatilgan."
+OMITTED_REASON = "asosiy funksiyalar ro'yxatiga kirmadi (yo'riqnoma {pages} varoqdan oshmasin)"
 
 
 def page_heading(state: State | None) -> str | None:
@@ -61,6 +81,30 @@ def page_heading(state: State | None) -> str | None:
         return None
     text = RECORD_TAIL.sub("", match.group(1).replace('\\"', '"')).strip()
     return text or None
+
+
+def one_picture(steps: list[StepText]) -> list[StepText]:
+    """One function, one picture: the screen most steps point at, with all their markers.
+
+    A printed page holds two functions; a function with a picture per step would not fit.
+    The screen with markers (the form being filled) wins over a plain one (the result).
+    """
+    pictured = [st for st in steps if st.image]
+    if len(pictured) <= 1:
+        return steps
+    weight: dict[str, int] = {}
+    for st in pictured:
+        assert st.image is not None
+        weight[st.image] = weight.get(st.image, 0) + (2 if st.markers else 1)
+    best = max(pictured, key=lambda st: (weight[st.image or ""], bool(st.markers)))
+    markers = sorted({m for st in pictured if st.image == best.image for m in st.markers})
+    out: list[StepText] = []
+    for st in steps:
+        if st is best:
+            out.append(st.model_copy(update={"n": len(out) + 1, "markers": markers}))
+        elif st.text != RESULT_STEP:  # "the result is in the picture" needs its picture
+            out.append(st.model_copy(update={"n": len(out) + 1, "image": None}))
+    return out
 
 
 def useful_rules(rules: str | None) -> str:
@@ -102,28 +146,47 @@ class ManualBuilder:
         tasks: TaskRunner,
         capture_dir: Path,
         source_mode: str = "local",
+        max_pages: int | None = MAX_PAGES,
     ) -> None:
         self.bp = bp
         self.capture = capture
         self.tasks = tasks
         self.capture_dir = capture_dir
         self.source_mode = source_mode
+        self.max_pages = max_pages
         self.role = capture.role
         info = bp.role(self.role)
         self.role_label = info.label if info else self.role
         self.self_signup = bool(info and info.self_signup)
         self.states = {s.id: s for s in capture.states}
         self.nav = {n.get("path", ""): n.get("label", "") for n in bp.nav}
+        # the site's own menu order: the order a person meets the functions in
+        self.nav_order: dict[str, int] = {}
+        for n in bp.nav:
+            self.nav_order.setdefault(n.get("path", ""), len(self.nav_order))
         self.notes: list[str] = []
+        self.omitted: list[tuple[str, str]] = []  # (title, reason) of verified flows left out
+        self.kept_paths: set[str] | None = None  # pages of the chosen functions, when cut
         self.titles: dict[str, str] = {}
+        pages_of_title: dict[str, set[str]] = {}
         for state in capture.states:
             if state.patched or state.account == "B":
                 continue
             path = path_template(urlsplit(state.url).path)
+            if state.title:
+                pages_of_title.setdefault(normalize_uz(state.title), set()).add(path)
             if ":" not in path and path not in self.titles:
                 heading = page_heading(state)
                 if heading:
                     self.titles[path] = heading
+        # a single-page app shows one <title> on every page ("IHMA Inson"): it names no function
+        self.site_titles = {t for t, paths in pages_of_title.items() if len(paths) >= 3}
+        self.site_titles.add(normalize_uz(bp.project))
+        flow_titles: dict[str, int] = {}
+        for flow in bp.flows:
+            base = normalize_uz(BUTTON_PREFIX.sub("", flow.title))
+            flow_titles[base] = flow_titles.get(base, 0) + 1
+        self.site_titles |= {t for t, n in flow_titles.items() if n >= 3}
 
     # --- helpers ------------------------------------------------------------------
 
@@ -154,11 +217,42 @@ class ManualBuilder:
             if parent_label:
                 return f"{parent_label} — tafsilot"
         heading = page_heading(state)
-        if heading:
+        if heading and not self.generic(heading):
             return heading
-        if state is not None and state.title and state.title != self.bp.project:
+        if state is not None and state.title and not self.generic(state.title):
             return state.title
         return path
+
+    def generic(self, title: str) -> bool:
+        """A title shared by many pages (the site's name), not the name of one function."""
+        return normalize_uz(title) in self.site_titles
+
+    @staticmethod
+    def flow_path(flow: Flow) -> str:
+        """The page a flow works on: its first ``goto`` (a template, without the query)."""
+        goto = next((s.path for s in flow.steps if s.action == "goto" and s.path), "")
+        return path_template(urlsplit(goto).path) if goto else ""
+
+    def display_title(self, flow: Flow, states: list[State]) -> str:
+        """A short name of the function: the menu label of its page, not the site's name.
+
+        A page view is named after its menu item («Arizalar»); a form keeps its button
+        («Qidiruv» — Arizalar). A title the flow already has is kept when it names something.
+        """
+        path = self.flow_path(flow)
+        label = self.nav.get(path) if path else None
+        match = BUTTON_PREFIX.match(flow.title)
+        prefix = match.group(1) if match else ""
+        base = flow.title[len(prefix) :]
+        if flow.action == "view" and label:
+            return label
+        if not self.generic(base) or not path:
+            return flow.title
+        state = next(
+            (s for s in states if path_template(urlsplit(s.url).path) == path),
+            states[-1] if states else None,
+        )
+        return prefix + (label or self.page_title(path, state))
 
     def _state_for_step(self, states: list[State], index: int) -> State | None:
         exact = [s for s in states if s.step_index == index]
@@ -203,7 +297,7 @@ class ManualBuilder:
             out.append(
                 StepText(
                     n=len(out) + 1,
-                    text="Natija rasmda ko'rsatilgan.",
+                    text=RESULT_STEP,
                     image=self._image(final),
                     state_id=final.id,
                 )
@@ -217,7 +311,7 @@ class ManualBuilder:
                     state_id=states[-1].id,
                 )
             )
-        return out
+        return one_picture(out)
 
     # --- articles -----------------------------------------------------------------
 
@@ -237,8 +331,9 @@ class ManualBuilder:
             }
         )
         som = self.capture_dir / main.images["som"] if main else None
+        title = self.display_title(flow, states)
         answer, review = await self.tasks.describe_flow(
-            title=flow.title,
+            title=title,
             project=self.bp.project,
             url=urlsplit(main.url).path if main else "",
             steps=[st.text for st in steps],
@@ -247,13 +342,13 @@ class ManualBuilder:
             images=[som] if som else [],
             known=self._known(states),
         )
-        purpose = answer.purpose if answer else f"Bu bo'limda «{flow.title}» vazifasi ko'rsatilgan."
+        purpose = answer.purpose if answer else f"Bu bo'limda «{title}» vazifasi ko'rsatilgan."
         notes = list(answer.notes) if answer else []
         if result.stopped_at_confirm:
             notes.append(tpl.STOPPED_NOTE)
         return Article(
             flow_id=flow.id,
-            title=flow.title,
+            title=title,
             purpose=purpose,
             steps=steps,
             notes=notes,
@@ -304,11 +399,118 @@ class ManualBuilder:
 
     # --- the whole manual ---------------------------------------------------------
 
+    def _states_of(self, result: FlowResult) -> list[State]:
+        return [self.states[s] for s in result.state_ids if s in self.states]
+
+    def menu_key(self, flow: Flow) -> tuple[int, int, int, str]:
+        """Where a person meets the function: sign-up and sign-in first, then the menu order.
+
+        A page that is not a menu item stays next to the item it lives under
+        («/documents/order/new» after «/documents/order»); a form follows its page.
+        """
+        path = self.flow_path(flow)
+        index = self.nav_order.get(path)
+        if index is None:
+            parents = [p for p in self.nav_order if p not in {"", "/"} and path.startswith(p + "/")]
+            if parents:
+                index = self.nav_order[max(parents, key=len)]
+            else:
+                head = "/" + path.strip("/").split("/")[0] if path.strip("/") else "/"
+                near = [
+                    i for p, i in self.nav_order.items() if p == head or p.startswith(head + "/")
+                ]
+                index = min(near) if near else len(self.nav_order)
+        first = {"register": 0, "verify_email": 1, "login": 2}.get(flow.action or "", 3)
+        return (first, index, 0 if flow.action == "view" else 1, path)
+
+    def ordered(self, flows: list[Flow]) -> list[Flow]:
+        """Menu order, but a flow never before the flows it needs (create before cancel)."""
+        import heapq
+
+        ids = {f.id for f in flows}
+        waiting = {f.id: {r for r in f.requires if r in ids and r != f.id} for f in flows}
+        by_id = {f.id: f for f in flows}
+        heap = [(self.menu_key(f), i, f.id) for i, f in enumerate(flows) if not waiting[f.id]]
+        heapq.heapify(heap)
+        position = {f.id: i for i, f in enumerate(flows)}
+        out: list[Flow] = []
+        while heap:
+            _, _, fid = heapq.heappop(heap)
+            out.append(by_id[fid])
+            for other, needs in waiting.items():
+                if fid in needs:
+                    needs.discard(fid)
+                    if not needs and other not in {f.id for f in out}:
+                        heapq.heappush(heap, (self.menu_key(by_id[other]), position[other], other))
+        done = {f.id for f in out}
+        return out + [f for f in flows if f.id not in done]  # a cycle cannot happen; keep all
+
+    def select(self, flows: list[Flow], results: dict[str, FlowResult]) -> list[Flow]:
+        """The main functions that fit the printed manual (``max_pages``, two a page).
+
+        Error screens (404, 403) are always left out. When there are more functions than
+        room, the menu groups («/documents», «/reports»...) share the room in turn, each
+        giving its best first: a page with data before an empty list, a translated menu
+        name before a developer's one («TaskClassification»), one page of a name before
+        a second page of the same name. Every function left out is reported with its reason.
+        """
+        usable: list[Flow] = []
+        titles: dict[str, str] = {}
+        for flow in flows:
+            states = self._states_of(results[flow.id])
+            titles[flow.id] = self.display_title(flow, states)
+            if any(ERROR_PAGE.search(s.aria) for s in states):
+                self.omitted.append((titles[flow.id], "sayt xato sahifasini ko'rsatdi (404/403)"))
+                continue
+            usable.append(flow)
+        if self.max_pages is None:
+            return usable
+        room = (self.max_pages - FIXED_PAGES) * ARTICLES_PER_PAGE
+        if len(usable) <= room:
+            return usable
+        pinned = [f for f in usable if f.stage != "core"]
+        pool = sorted((f for f in usable if f.stage == "core"), key=self.menu_key)
+        seen_names: set[str] = set()
+        score: dict[str, int] = {}
+        for flow in pool:
+            name = normalize_uz(titles[flow.id])
+            points = 0
+            if TECHNICAL_LABEL.match(BUTTON_PREFIX.sub("", titles[flow.id])):
+                points -= 2
+            if any(EMPTY_DATA.search(s.aria) for s in self._states_of(results[flow.id])):
+                points -= 1
+            if name in seen_names:
+                points -= 1
+            seen_names.add(name)
+            score[flow.id] = points
+        groups: dict[str, list[Flow]] = {}
+        for flow in sorted(pool, key=lambda f: (-score[f.id], self.menu_key(f))):
+            head = self.flow_path(flow).strip("/").split("/")[0]
+            groups.setdefault(head, []).append(flow)
+        turn = sorted(groups, key=lambda g: min(self.menu_key(f)[1] for f in groups[g]))
+        chosen: list[Flow] = []
+        left = max(room - len(pinned), 0)
+        while len(chosen) < left and any(groups.values()):
+            for head in turn:
+                if groups[head] and len(chosen) < left:
+                    chosen.append(groups[head].pop(0))
+        reason = OMITTED_REASON.format(pages=self.max_pages)
+        for flow in sorted((f for g in groups.values() for f in g), key=self.menu_key):
+            self.omitted.append((titles[flow.id], reason))
+        keep = {f.id for f in pinned + chosen}
+        self.kept_paths = {self.flow_path(f) for f in flows if f.id in keep}
+        for flow in flows:
+            if flow.id in keep:
+                for state in self._states_of(results[flow.id]):
+                    self.kept_paths.add(path_template(urlsplit(state.url).path))
+        return [f for f in usable if f.id in keep]
+
     async def build(self, models: list[str]) -> Manual:
         results = {r.flow_id: r for r in self.capture.flows if not r.helper}
         flows = [f for f in self.bp.topo_order() if f.id in results]
         verified = [f for f in flows if results[f.id].status == "verified"]
         failed = [f for f in flows if results[f.id].status != "verified"]
+        verified = self.ordered(self.select(verified, results))
         sections: list[Section] = []
         status_done: set[str] = set()
         for stage_name, title in SECTIONS[:7]:
@@ -382,10 +584,10 @@ class ManualBuilder:
                     articles=[
                         Article(
                             flow_id=f.id,
-                            title=f.title,
+                            title=self.display_title(f, self._states_of(results[f.id])),
                             purpose=results[f.id].reason or "sabab yozilmagan",
                         )
-                        for f in failed
+                        for f in self.ordered(failed)
                     ],
                 )
             )
@@ -407,6 +609,10 @@ class ManualBuilder:
             faq=faq,
         )
         manual.coverage = compute(self.bp, self.capture, manual)
+        manual.coverage.items += [
+            CoverageItem(kind="omitted", key=title, covered=False, reason=reason)
+            for title, reason in self.omitted
+        ]
         return manual
 
     async def _intro(
@@ -430,6 +636,10 @@ class ManualBuilder:
             if state.patched or state.account == "B":
                 continue
             tpl_path = path_template(urlsplit(state.url).path)
+            if self.kept_paths is not None and tpl_path not in self.kept_paths:
+                continue  # the reference lists the pages of the functions in the manual
+            if ERROR_PAGE.search(state.aria):
+                continue
             pages.setdefault(tpl_path, state)
         counts: dict[str, int] = {}
         for state in pages.values():

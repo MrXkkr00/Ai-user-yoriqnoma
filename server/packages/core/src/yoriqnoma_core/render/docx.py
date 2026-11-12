@@ -58,7 +58,8 @@ def build_docx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
     _toc(document)
     figure = 0
     for section in ctx["sections"]:
-        document.add_page_break()  # type: ignore[no-untyped-call]
+        if section["articles"] or section["stage"] in {"reference", "faq"}:
+            document.add_page_break()  # type: ignore[no-untyped-call]
         document.add_heading(section["title"], level=1)
         document.add_paragraph(section["intro"])
         if section["stage"] == "reference":
@@ -81,7 +82,8 @@ def build_docx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
                 img = step.get("img")
                 if img and Path(img["path"]).is_file():
                     figure += 1
-                    document.add_picture(str(img["path"]), width=Cm(15))
+                    # 13 cm wide: two functions with their pictures fit an A4 page
+                    document.add_picture(str(img["path"]), width=Cm(13))
                     cap = document.add_paragraph(
                         f"{figure}-rasm. {article['title']}, {step['n']}-qadam"
                     )

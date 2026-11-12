@@ -353,9 +353,12 @@ def test_tour_and_gif_exports(tmp_path: Path) -> None:
     gif = result.out_dir / "gif" / f"{steps_flow}.gif"
     manual = load_json(run / "manual.json", Manual)
     article = next(a for s in manual.sections for a in s.articles if a.flow_id == steps_flow)
+    # the manual shows one picture a function; the GIF still walks through the steps' screens
+    assert sum(1 for st in article.steps if st.image) == 1
+    screens = {(st.state_id, tuple(st.markers)) for st in article.steps if st.state_id}
     with Image.open(gif) as img:
         frames = int(getattr(img, "n_frames", 1))
-        assert frames == sum(1 for st in article.steps if st.image) and img.width == 960
+        assert 2 <= frames <= len(screens) and img.width == 960
     assert "pdf" not in result.files  # only what was asked
 
 
