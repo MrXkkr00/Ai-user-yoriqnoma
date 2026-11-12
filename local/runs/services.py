@@ -655,11 +655,12 @@ def resume_run(run: Run) -> Run:
 def run_files(run: Run) -> list[dict[str, Any]]:
     """Downloadable results of a run (only files inside run_dir)."""
     base = Path(run.run_dir)
-    names = [
-        ("dist/html/index.html", "Yo'riqnoma (HTML)"),
-        ("dist/manual.pdf", "PDF"),
-        ("dist/manual.docx", "DOCX"),
-        ("dist/manual.pptx", "PowerPoint (PPTX)"),
+    names = [("dist/html/index.html", "Yo'riqnoma (HTML)")]
+    # documents are named for whom they are: «Menejer uchun Kun.uz sayti yo'riqnomasi.pdf»
+    for suffix, label in ((".pdf", "PDF"), (".docx", "DOCX"), (".pptx", "PowerPoint (PPTX)")):
+        found = sorted((base / "dist").glob(f"*{suffix}"))
+        names += [(f"dist/{p.name}", f"{label}: {p.name}") for p in found]
+    names += [
         ("dist/coverage_report.html", "Qamrov hisoboti"),
         ("dist/changelog.md", "O'zgarishlar ro'yxati (oldingi natijaga nisbatan)"),
         ("dist/tour/tour.js", "Interaktiv tur: tour.js (Driver.js)"),

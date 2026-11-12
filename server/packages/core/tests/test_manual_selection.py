@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image
 from pydantic import HttpUrl
 
-from yoriqnoma_core.render import build
+from yoriqnoma_core.render import build, output_name, site_name
 from yoriqnoma_core.writer import write_manual
 from yoriqnoma_core.writer.assemble import (
     ARTICLES_PER_PAGE,
@@ -239,6 +239,11 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     run = make_site(tmp_path, {"docs": 3, "reports": 2}, {"/docs/p1": "404"})
     _write(run)
     result = build(run, {"pptx"})
+    manual = load_json(run / "manual.json", Manual)
+    capture = load_json(run / "capture" / "capture.json", CaptureRun)
+    # the file says whom it is for: «<role> uchun <site> sayti yo'riqnomasi.pptx»
+    expected = f"{manual.role_label} uchun {site_name(str(capture.base_url))} sayti yo'riqnomasi"
+    assert result.files["pptx"].name == f"{expected}.pptx"
     deck = Presentation(str(result.files["pptx"]))
     slides = list(deck.slides)
     functions = 1 + 4  # sign-in and the pages without the 404 one
@@ -251,7 +256,6 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     assert "Qamrov" not in texts and "gemma" not in texts.lower()
     # only what the role can do: the sections with functions and the reference table,
     # numbered without gaps; a section the site has nothing for is not in the deck
-    manual = load_json(run / "manual.json", Manual)
     assert EMPTY_SECTION not in texts
     for title in ("1. Boshlash", "2. Asosiy ishlar", "3. Imkoniyatlar ma'lumotnomasi"):
         assert title in texts
@@ -331,3 +335,26 @@ def test_reference_rows_are_spread_evenly_over_the_slides() -> None:
     parts = _chunks(rows, lambda row: 0.5, 5.5)  # 11 rows a slide at most
     assert len(parts) == 3 and [len(p) for p in parts] == [11, 11, 9]  # not 11, 11, 11 and 1
     assert [r for p in parts for r in p] == rows  # nothing lost, the order kept
+
+
+def test_output_name_says_whom_the_manual_is_for(tmp_path: Path) -> None:
+    run = make_site(tmp_path, {"docs": 1}, {})
+    _write(run)
+    manual = load_json(run / "manual.json", Manual)
+    assert site_name("https://www.kun.uz/news?id=1") == "Kun.uz"
+    manual.role_label = "Menejer"
+    assert output_name(manual, "https://kun.uz/") == "Menejer uchun Kun.uz sayti yo'riqnomasi"
+    manual.role_label = 'Sotuv: "menejer"/bosh'  # nothing Windows refuses in a file name
+    assert (
+        output_name(manual, "https://kun.uz")
+        == "Sotuv menejer bosh uchun Kun.uz sayti yo'riqnomasi"
+    )
+    # a second render with another role replaces the documents instead of adding to them
+    build(run, {"docx"})
+    first = sorted(p.name for p in (run / "dist").glob("*.docx"))
+    data = load_json(run / "manual.json", Manual)
+    data.role_label = "Kuryer"
+    (run / "manual.json").write_text(data.model_dump_json(), encoding="utf-8")
+    build(run, {"docx"})
+    second = sorted(p.name for p in (run / "dist").glob("*.docx"))
+    assert len(first) == len(second) == 1 and second[0].startswith("Kuryer uchun ")

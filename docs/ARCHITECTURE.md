@@ -451,7 +451,8 @@ Element topilmasa, flow `failed` bo'ladi va sababi yoziladi.
   bundle.zip                                   # faqat "Bundle" natijasida
   manual.json
   dist/html/index.html  dist/html/assets/  dist/html/images/
-  dist/manual.pdf  dist/manual.docx  dist/coverage_report.html
+  dist/<nom>.pdf  dist/<nom>.docx  dist/<nom>.pptx  dist/coverage_report.html
+                                               # <nom> = render.output_name: «Menejer uchun Kun.uz sayti yo'riqnomasi»
   logs/run.jsonl
 ```
 

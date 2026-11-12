@@ -148,7 +148,8 @@ def test_mode_a_prime_from_local_bundle(client: httpx.Client, tmp_path: Path) ->
     job = wait_done(client, made.json()["id"])
     assert job["status"] == "done", job["error"]
     names = {a["name"] for a in job["artifacts"]}
-    assert {"manual.pdf", "manual.docx", "manual-html.zip"} <= names
+    assert "manual-html.zip" in names
+    assert {n.rsplit(".", 1)[-1] for n in names if " uchun " in n} >= {"pdf", "docx"}
     pdf = client.get(job["artifacts"][0]["url"])
     assert pdf.status_code in {200, 302}
 

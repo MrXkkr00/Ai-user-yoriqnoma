@@ -64,6 +64,29 @@ class RenderResult:
 
 
 SECTION_NUMBER = re.compile(r"^\d+\.\s*")
+NOT_IN_FILENAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+DOCUMENTS = (".pdf", ".docx", ".pptx")
+
+
+def site_name(base_url: str) -> str:
+    """«https://www.kun.uz/news» -> «Kun.uz»: the site as people write it."""
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(base_url).hostname or "").removeprefix("www.")
+    return host[:1].upper() + host[1:]
+
+
+def output_name(manual: Manual, base_url: str) -> str:
+    """The file name says whom the manual is for: «Menejer uchun Kun.uz sayti yo'riqnomasi».
+
+    Safe on Windows and Linux; it has no path separators or reserved characters.
+    """
+    role = manual.role_label.strip() or manual.role
+    site = site_name(base_url) or manual.project
+    name = f"{role} uchun {site} sayti yo'riqnomasi"
+    name = NOT_IN_FILENAME.sub(" ", name)
+    name = re.sub(r"\s+", " ", name).strip(" .")[:100].rstrip(" .")
+    return name or "yo'riqnoma"
 
 
 def anchor(text: str) -> str:
@@ -329,6 +352,10 @@ def build(run_dir: Path, formats: set[str] | None = None) -> RenderResult:
     result.files["html"] = index
     result.files["coverage"] = render_coverage(manual, out_dir)
     result.images = len(images.done)
+    name = output_name(manual, str(capture.base_url))
+    for old in out_dir.iterdir():  # an earlier render may have named them differently
+        if old.is_file() and old.suffix in DOCUMENTS and old.suffix[1:] in wanted:
+            old.unlink()
     if "pdf" in wanted:
         from yoriqnoma_core.render.pdf import html_to_pdf
 
@@ -338,18 +365,18 @@ def build(run_dir: Path, formats: set[str] | None = None) -> RenderResult:
             encoding="utf-8",
         )
         try:
-            result.files["pdf"] = html_to_pdf(print_index, out_dir / "manual.pdf", manual)
+            result.files["pdf"] = html_to_pdf(print_index, out_dir / f"{name}.pdf", manual)
         finally:
             print_index.unlink(missing_ok=True)
             shutil.rmtree(index.parent / "images" / "print", ignore_errors=True)
     if "docx" in wanted:
         from yoriqnoma_core.render.docx import build_docx
 
-        result.files["docx"] = build_docx(manual, ctx, out_dir / "manual.docx")
+        result.files["docx"] = build_docx(manual, ctx, out_dir / f"{name}.docx")
     if "pptx" in wanted:
         from yoriqnoma_core.render.pptx import build_pptx
 
-        result.files["pptx"] = build_pptx(manual, ctx, out_dir / "manual.pptx")
+        result.files["pptx"] = build_pptx(manual, ctx, out_dir / f"{name}.pptx")
     if "tour" in wanted:
         from yoriqnoma_core.render.tour import build_tours
 

@@ -19,7 +19,16 @@ CONTENT_TYPES = {
     ".zip": "application/zip",
     ".json": "application/json",
     ".html": "text/html; charset=utf-8",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
+
+
+def content_disposition(name: str) -> str:
+    """Attachment header for any file name (spaces, apostrophes, non-ASCII; RFC 6266)."""
+    from urllib.parse import quote
+
+    plain = name.encode("ascii", "replace").decode().replace('"', "").replace("?", "_")
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
 def presigned_url(artifact: Artifact, expires_s: int = 300) -> str | None:
@@ -43,7 +52,7 @@ def presigned_url(artifact: Artifact, expires_s: int = 300) -> str | None:
         Params={
             "Bucket": storage.bucket_name,
             "Key": artifact.file.name,
-            "ResponseContentDisposition": f'attachment; filename="{artifact.name}"',
+            "ResponseContentDisposition": content_disposition(artifact.name),
         },
         ExpiresIn=expires_s,
     )

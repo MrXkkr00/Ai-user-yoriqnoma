@@ -254,7 +254,8 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - PDF 30–60 A4 varoq, har varaqda 2 ta funksiya; funksiyalar uzluksiz ketadi (bo'lim uchun yangi varoq ochilmaydi, katta bo'sh joy qolmaydi);
   - rasm yarim varoqqa sig'masa, kichraytirilmaydi: ustidan va tagidan eng kam ma'noli (bo'sh) qatorlar ozgina kesiladi (ko'pi bilan 25%, eni bo'yidan 2 baravargacha); rasmlar rangli qoladi;
   - shrift o'qishga qulay (PDF'da 12,5 pt), sarlavhalar o'rtada;
-  - dasturchi uchun ma'lumot yo'q: model nomi, qamrov foizi, «tekshirilsin» belgisi, sahifa yo'llari, texnik xato sabablari faqat qamrov hisobotida.
+  - dasturchi uchun ma'lumot yo'q: model nomi, qamrov foizi, «tekshirilsin» belgisi, sahifa yo'llari, texnik xato sabablari faqat qamrov hisobotida;
+  - PDF, DOCX va PPTX fayl nomi kim uchun ekanini aytadi: `<rol> uchun <sayt> sayti yo'riqnomasi`, masalan «Menejer uchun Kun.uz sayti yo'riqnomasi.pdf» (sayt — domen, `www.` siz).
 - **FR-R7. PPTX** (python-pptx): 16:9, PDF bilan bir xil qismlar — muqova, funksiyasi bor har bo'lim uchun sarlavha slaydi, har slaydda bitta funksiya — sarlavha, bitta rasm (imkon qadar katta), «Vazifasi» va «Qanday bajariladi» izohi —, so'ng «Imkoniyatlar ma'lumotnomasi» jadvali va FAQ. Bo'sh joy qolmaydi: jadval qatorlari slaydni pastgacha to'ldiradi, izoh va FAQ shrifti o'z maydonini to'ldiradigan qilib tanlanadi. 60–100 slayd: yozuvchi asosiy funksiyalarni ko'pi bilan 80 ta oladi, shunda hammasi 100 slaydga sig'adi. Standart formatlar: HTML, PDF, DOCX, PPTX.
 
 ### 4.5. Lokal dastur — Django (FR-L)
@@ -476,7 +477,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
     scan_report.md
     capture/ (capture.json, images/)
     manual.json
-    dist/ (html/, manual.pdf, manual.docx, coverage_report.html)
+    dist/ (html/, «<rol> uchun <sayt> sayti yo'riqnomasi».pdf/.docx/.pptx, coverage_report.html)
     logs/
   ```
 

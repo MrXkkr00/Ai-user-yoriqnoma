@@ -61,9 +61,8 @@ from yoriqnoma_core.writer.providers.claude import ClaudeProvider, make_sanitize
 from yoriqnoma_schemas import Blueprint, CaptureRun, load_json
 
 SOURCE_MODE = {"A": "A", "A_PRIME": "A'", "B": "B", "A_PLUS_B": "A+B"}
+DOCUMENTS = [(".pdf", "PDF"), (".docx", "DOCX"), (".pptx", "PowerPoint (PPTX)")]
 ARTIFACTS = [
-    ("dist/manual.pdf", "manual.pdf", "PDF"),
-    ("dist/manual.docx", "manual.docx", "DOCX"),
     ("dist/coverage_report.html", "coverage_report.html", "Qamrov hisoboti"),
     ("manual.json", "manual.json", "manual.json"),
     ("blueprint.json", "blueprint.json", "blueprint.json"),
@@ -161,6 +160,10 @@ def _zip_folder(folder: Path) -> bytes:
 def store_artifacts(job: Job, run_dir: Path) -> list[Artifact]:
     stored = []
     items: list[tuple[str, str, bytes]] = []
+    # documents keep the name the renderer gave them: «Menejer uchun Kun.uz sayti yo'riqnomasi»
+    for suffix, label in DOCUMENTS:
+        for path in sorted((run_dir / "dist").glob(f"*{suffix}")):
+            items.append((path.name, label, path.read_bytes()))
     for rel, name, label in ARTIFACTS:
         path = run_dir / rel
         if path.is_file():

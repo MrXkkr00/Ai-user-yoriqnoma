@@ -182,14 +182,16 @@ def test_mode_a_prime_pipeline_end_to_end(
 
     assert job.status == "done", job.error
     names = set(job.artifacts.values_list("name", flat=True))
-    assert {"manual-html.zip", "manual.docx", "manual.json", "coverage_report.html"} <= names
+    assert {"manual-html.zip", "manual.json", "coverage_report.html"} <= names
+    (docx,) = [n for n in names if n.endswith(".docx")]
+    assert " uchun " in docx and docx.endswith(" sayti yo'riqnomasi.docx")
     kinds = list(job.events.values_list("kind", flat=True))
     statuses = [e.payload["status"] for e in job.events.filter(kind="status")]
     assert statuses[0] == "queued" and statuses[-1] == "done"
     assert "writing" in statuses and "rendering" in statuses and "artifact" in kinds
     assert job.accounts_enc is None and job.finished_at is not None
     assert not jobs.pipeline.run_dir_for(job).exists()  # the worker's folder is removed
-    artifact = job.artifacts.get(name="manual.docx")
+    artifact = job.artifacts.get(name=docx)
     assert artifact.size > 1000 and len(artifact.sha256) == 64
 
 
