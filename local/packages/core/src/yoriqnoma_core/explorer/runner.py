@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import asyncio
-import fnmatch
 import json
 import re
 import time
@@ -48,8 +47,8 @@ from yoriqnoma_core.explorer.steps import (
     StoppedAtConfirm,
     describe_step,
 )
-from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine
-from yoriqnoma_core.safety.url_guard import HostGuard, check_url, same_origin, site_root
+from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine, glob_to_regex
+from yoriqnoma_core.safety.url_guard import HostGuard, check_url, route_of, same_origin, site_root
 from yoriqnoma_schemas import (
     BlockedRequest,
     Blueprint,
@@ -78,10 +77,6 @@ def passive_safe(flow: Flow) -> bool:
 
 class RunAborted(Exception):
     """The run cannot continue (missing account, privileged account, wrong role)."""
-
-
-def glob_to_regex(pattern: str) -> str:
-    return fnmatch.translate(re.sub(r":[^/]+", "*", pattern)).replace(r"\Z", "$")
 
 
 class Runner:
@@ -643,7 +638,7 @@ class Runner:
         for state in self.capturer.states:
             if state.account != account or state.patched or state.flow_id is None:
                 continue
-            tpl = path_template(urlsplit(state.url).path)
+            tpl = path_template(route_of(state.url))
             if tpl not in [t for t, _ in urls]:
                 urls.append((tpl, state.url))
         if not self.passive:
@@ -659,7 +654,7 @@ class Runner:
             if len(self.capturer.states) >= limit:
                 break
             self._check_cancel()
-            if not self.engine.allows_path(urlsplit(url).path):
+            if not self.engine.allows_path(route_of(url)):
                 continue
             parent = next((s.id for s in self.capturer.states if s.url == url), None)
             try:
@@ -717,10 +712,10 @@ class Runner:
                 p.kind == "page"
                 and p.access == "roles"
                 and self.role in p.roles
-                and re.fullmatch(glob_to_regex(p.path), urlsplit(url).path)
+                and re.fullmatch(glob_to_regex(p.path), route_of(url))
                 for p in self.bp.pages
             )
-            if role_page and row_visits < 3 and ":id" not in path_template(urlsplit(url).path):
+            if role_page and row_visits < 3 and ":id" not in path_template(route_of(url)):
                 opened = 0
                 try:
                     links: list[dict[str, str]] = await page.evaluate(js.ROW_LINKS)

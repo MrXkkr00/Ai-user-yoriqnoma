@@ -342,6 +342,8 @@ def test_output_name_says_whom_the_manual_is_for(tmp_path: Path) -> None:
     _write(run)
     manual = load_json(run / "manual.json", Manual)
     assert site_name("https://www.kun.uz/news?id=1") == "Kun.uz"
+    manual.role_label = "talaba"
+    assert output_name(manual, "https://freecity.uz").startswith("Talaba uchun Freecity.uz")
     manual.role_label = "Menejer"
     assert output_name(manual, "https://kun.uz/") == "Menejer uchun Kun.uz sayti yo'riqnomasi"
     manual.role_label = 'Sotuv: "menejer"/bosh'  # nothing Windows refuses in a file name

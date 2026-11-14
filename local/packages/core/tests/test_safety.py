@@ -228,3 +228,27 @@ def test_host_guard_checks_every_host_and_caches() -> None:
     local = HostGuard(allow_private=True, resolver=resolver)
     assert asyncio.run(local.check("http://127.0.0.1:8800/")) is None
     assert asyncio.run(local.check("http://169.254.169.254/")) is not None
+
+
+def test_deny_paths_apply_to_hash_routes() -> None:
+    from yoriqnoma_core.safety.url_guard import route_of, route_variants
+
+    assert route_of("https://site.uz/app/#/admin/users") == "/app/#/admin/users"
+    assert route_of("https://site.uz/x#section") == "/x"
+    assert route_variants("/#/admin") == ["/#/admin", "/admin"]
+    engine = PolicyEngine(
+        Policy(target_role="customer", deny_paths=["/admin*"]), "https://site.uz/"
+    )
+    assert not engine.allows_path("/#/admin/t/5")
+    assert engine.allows_path("/#/fan/5")
+
+
+def test_glob_patterns_work_in_the_browser_too() -> None:
+    import re
+
+    from yoriqnoma_core.safety.policy_engine import glob_to_regex
+
+    regex = glob_to_regex("/#/contest/:id/edit*")
+    assert "(?" not in regex  # no Python-only groups: the pattern also runs as a JS RegExp
+    assert re.fullmatch(regex, "/#/contest/7/edit") and not re.fullmatch(regex, "/#/contest/7/8")
+    assert re.fullmatch(glob_to_regex("/admin*"), "/admin/users")

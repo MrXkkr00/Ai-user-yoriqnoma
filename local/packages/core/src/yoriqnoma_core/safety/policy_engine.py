@@ -17,12 +17,38 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from yoriqnoma_core.safety.sso import trusted_decision
-from yoriqnoma_core.safety.url_guard import same_origin
+from yoriqnoma_core.safety.url_guard import route_variants, same_origin
 from yoriqnoma_core.text_uz import contains_word
 from yoriqnoma_schemas import Policy
 
 STATIC_TYPES = {"stylesheet", "script", "font", "image", "media"}
 ID_SEGMENT = re.compile(r"^(\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}|[0-9a-fA-F]{24})$")
+
+
+REGEX_SPECIAL = set(".^$+?()[]{}|\\")
+
+
+def glob_to_regex(pattern: str) -> str:
+    """«/admin*», «/#/fan/:id» -> a regex both Python and the browser (JavaScript) accept.
+
+    ``fnmatch.translate`` is not used: its atomic groups ``(?>...)`` and ``(?s:...)``
+    are Python-only, and the forbidden-link patterns run inside the page.
+    """
+    out = []
+    for segment in re.split(r"(:[^/]+)", pattern):
+        if segment.startswith(":"):
+            out.append("[^/]*")  # a path parameter: one segment
+            continue
+        for ch in segment:
+            if ch == "*":
+                out.append(".*")
+            elif ch == "?":
+                out.append(".")
+            elif ch in REGEX_SPECIAL:
+                out.append("\\" + ch)
+            else:
+                out.append(ch)
+    return "^" + "".join(out) + "$"
 
 
 @dataclass
@@ -57,10 +83,11 @@ class PolicyEngine:
         self.trusted_hosts = trusted_hosts  # named sign-in domains (SSO), see safety/sso.py
 
     def allows_path(self, path: str) -> bool:
-        clean = path.split("?")[0].rstrip("/") or "/"
-        for pattern in self.policy.deny_paths:
-            if fnmatch.fnmatch(clean, pattern) or fnmatch.fnmatch(clean + "/", pattern):
-                return False
+        for variant in route_variants(path):
+            clean = variant.split("?")[0].rstrip("/") or "/"
+            for pattern in self.policy.deny_paths:
+                if fnmatch.fnmatch(clean, pattern) or fnmatch.fnmatch(clean + "/", pattern):
+                    return False
         return True
 
     def allows_request(

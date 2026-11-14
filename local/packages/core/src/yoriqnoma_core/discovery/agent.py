@@ -154,6 +154,7 @@ class Agent:
         await self._wait()
         await page.goto(url)
         steps: list[Step] = [Step(action="goto", path=path)]
+        refused = 0
         while self.result.steps_used < self.limits.steps and not self.cancel.is_cancelled():
             state = await self._snap(page)
             som = self.kit.capturer.run_dir / "capture" / state.images["som"]
@@ -180,9 +181,16 @@ class Agent:
             if len(steps) >= self.limits.steps_per_flow:
                 self.result.notes.append(f"{path}: vazifa juda uzun, to'xtatildi")
                 return
+            notes_before = len(self.result.notes)
             step = await self._do(page, act, state)
             if step is not None:
                 steps.append(step)
+                refused = 0
+            elif len(self.result.notes) > notes_before:
+                refused += 1
+                if refused >= 3:  # the model keeps asking for what is refused: next page
+                    self.result.notes.append(f"{path}: agent rad etilgan amalni takrorladi")
+                    return
 
     async def _wait(self) -> None:
         if self.wait is not None:
@@ -218,7 +226,9 @@ class Agent:
             target = _target(element)
             if act.tool == "click":
                 allowed, why = self.kit.engine.allows_click(element.name, ClickContext())
-                if not allowed or (self.production and element.kind not in {"link", "tab", "menu"}):
+                if allowed and self.production and element.kind not in {"link", "tab", "menu"}:
+                    allowed, why = False, "production: faqat havola, tab va menyu bosiladi"
+                if not allowed:
                     self.result.notes.append(f"agent: «{element.name}» bosilmadi ({why})")
                     return None
                 await (await locate(page, target, timeout)).click()
@@ -278,8 +288,10 @@ class Agent:
 
 def _target(element: Element) -> Target:
     sel = element.selector
+    css = sel.css or element.css
     if sel.role and sel.name:
-        return Target(role=sel.role, name=sel.name)
+        # the css path is a fallback: long card links rarely match their name exactly
+        return Target(role=sel.role, name=sel.name, css=css)
     if sel.label:
         return Target(label=sel.label)
     if element.name:

@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from yoriqnoma_core.safety.url_guard import hash_route, route_of
+
 ID_RE = re.compile(r"^(\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}|[0-9a-fA-F]{24,})$")
 # long hyphenated words with a number or many parts look like slugs of single items
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+){2,}$")
@@ -57,18 +59,24 @@ def same_site(url: str, base: str) -> bool:
 
 
 def clean_url(url: str, base: str) -> str | None:
-    """Absolute same-site page URL without fragment, or None (other site, file, mailto)."""
+    """Absolute same-site page URL, or None (other site, file, mailto).
+
+    The fragment is dropped unless it is a client-side route («#/fan/1»).
+    """
     absolute = urljoin(base, url.strip())
     parts = urlsplit(absolute)
     if parts.scheme not in {"http", "https"} or not same_site(absolute, base):
         return None
     if parts.path.lower().endswith(STATIC_SUFFIXES):
         return None
-    return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", parts.query, ""))
+    route = hash_route(parts.fragment)
+    fragment = parts.fragment if route is not None else ""
+    return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", parts.query, fragment))
 
 
 def path_of(url: str) -> str:
-    return urlsplit(url).path or "/"
+    """«/x/1», or «/#/x/1» on a site that routes in the fragment."""
+    return route_of(url)
 
 
 def is_route_like(path: str) -> bool:
@@ -77,4 +85,4 @@ def is_route_like(path: str) -> bool:
         return False
     if path.lower().endswith(STATIC_SUFFIXES) or " " in path:
         return False
-    return bool(re.fullmatch(r"/[A-Za-z0-9_\-/:.*]*", path))
+    return bool(re.fullmatch(r"/(#/)?[A-Za-z0-9_\-/:.*]*", path))

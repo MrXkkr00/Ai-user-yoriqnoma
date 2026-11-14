@@ -21,6 +21,9 @@ PATTERNS = [
     re.compile(r"""\b(?:navigate|push|replace|redirect)\(\s*["'`](/[^"'`\s?#]*)["'`]"""),
     re.compile(r"""\bjsx\(\s*\w+\s*,\s*\{\s*path\s*:\s*["'`](/[^"'`\s]*)["'`]"""),
 ]
+# «href="#/fan/${c.id}"», «location.hash = '#/tasks'»: routes of a hash-routed site
+HASH_PATTERN = re.compile(r"""["'`]#!?(/[A-Za-z0-9_\-/:.${}]*)["'`]""")
+TEMPLATE_PART = re.compile(r"\$\{[^}]*\}")
 API_PATTERN = re.compile(r"""["'`](/api/[A-Za-z0-9_\-/:{}$.]*)["'`]""")
 MAP_PATTERN = re.compile(r"//[#@]\s*sourceMappingURL=([^\s'\"]+)")
 
@@ -32,6 +35,13 @@ def routes_from_js(text: str) -> set[str]:
             path = match.group(1).rstrip("/") or "/"
             if is_route_like(path) and not path.startswith("/api"):
                 found.add(path)
+    for match in HASH_PATTERN.finditer(text):
+        route = TEMPLATE_PART.sub(":id", match.group(1)).rstrip("/")
+        if "$" in route or "{" in route:
+            continue  # a broken template, not a route
+        path = "/#" + route if route else "/#"
+        if is_route_like(path):
+            found.add(path)
     return found
 
 

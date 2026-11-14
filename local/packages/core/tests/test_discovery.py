@@ -356,3 +356,16 @@ def test_confirmation_step_uses_the_code_form() -> None:
     assert [s.action for s in steps] == ["verify_email", "click"]
     assert steps[0].target is not None and steps[0].target.label == "Tasdiqlash kodi"
     assert [s.action for s in verify_steps_for([])] == ["verify_email"]  # a link in the mail
+
+
+def test_hash_routes_are_pages_of_their_own() -> None:
+    from yoriqnoma_core.discovery.js_routes import routes_from_js
+    from yoriqnoma_core.discovery.urls import clean_url, path_of, template_path
+
+    base = "https://site.uz/"
+    assert clean_url("#/fan/12", base) == "https://site.uz/#/fan/12"
+    assert clean_url("#top", base) == "https://site.uz/"  # an anchor is not a route
+    assert path_of("https://site.uz/#!/lesson/3") == "/#/lesson/3"
+    assert template_path(path_of("https://site.uz/#/fan/12")) == "/#/fan/:id"
+    js = "a.href=`#/fan/${c.id}`; go('#/tasks'); x='#top'; y=`#/admin/t/${id}`"
+    assert routes_from_js(js) == {"/#/fan/:id", "/#/tasks", "/#/admin/t/:id"}

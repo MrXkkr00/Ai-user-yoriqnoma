@@ -11,13 +11,12 @@ Only yes/no is kept; page contents are never stored.
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit
 
 from playwright.async_api import BrowserContext
 from playwright.async_api import Error as PlaywrightError
 
 from yoriqnoma_core.explorer.firewall import Firewall
-from yoriqnoma_core.safety.url_guard import site_root
+from yoriqnoma_core.safety.url_guard import route_of, site_root
 from yoriqnoma_schemas import Blueprint
 
 ADMIN_MARKERS = re.compile(
@@ -36,7 +35,7 @@ def _concrete(path: str) -> str:
 
 
 def _path(url: str) -> str:
-    return "/" + urlsplit(url).path.strip("/")
+    return "/" + route_of(url).strip("/")
 
 
 HAS_PASSWORD = "() => !!document.querySelector('input[type=password]')"

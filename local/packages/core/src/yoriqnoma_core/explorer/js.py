@@ -214,9 +214,14 @@ FORBIDDEN_LINKS = r"""
   const res = patterns.map(p => new RegExp(p));
   const out = [];
   for (const a of document.querySelectorAll('a[href]')) {
-    let path;
-    try { path = new URL(a.getAttribute('href'), location.href).pathname; } catch (e) { continue; }
-    if (!res.some(re => re.test(path))) continue;
+    let path, route = '';
+    try {
+      const u = new URL(a.getAttribute('href'), location.href);
+      path = u.pathname;
+      const h = u.hash.replace(/^#!?/, '');
+      if (h.startsWith('/')) { route = h; path = u.pathname + '#' + h; }
+    } catch (e) { continue; }
+    if (!res.some(re => re.test(path) || (route && re.test(route)))) continue;
     const r = a.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) continue;
     out.push({x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, path,

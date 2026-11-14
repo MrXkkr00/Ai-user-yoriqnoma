@@ -82,6 +82,7 @@ def output_name(manual: Manual, base_url: str) -> str:
     Safe on Windows and Linux; it has no path separators or reserved characters.
     """
     role = manual.role_label.strip() or manual.role
+    role = role[:1].upper() + role[1:]  # «talaba» typed in the form -> «Talaba uchun ...»
     site = site_name(base_url) or manual.project
     name = f"{role} uchun {site} sayti yo'riqnomasi"
     name = NOT_IN_FILENAME.sub(" ", name)

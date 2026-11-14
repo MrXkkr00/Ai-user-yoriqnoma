@@ -14,7 +14,6 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from PIL import Image
 from playwright.async_api import Error as PlaywrightError
@@ -26,6 +25,7 @@ from yoriqnoma_core.explorer.pseudonymize import NEUTRAL_AVATAR, PrivacyLedger
 from yoriqnoma_core.explorer.session import path_template
 from yoriqnoma_core.explorer.som import blur_areas, draw_som
 from yoriqnoma_core.safety.pii import NAME_HEADERS, find_pii, mask_text
+from yoriqnoma_core.safety.url_guard import route_of
 from yoriqnoma_schemas import BBox, Element, HiddenArea, NetCall, State, Target
 
 MAX_ELEMENTS = 80
@@ -211,7 +211,7 @@ class Capturer:
         except PlaywrightError:
             pass
         digest = hashlib.sha256(
-            (path_template(urlsplit(url).path) + "\n" + normalize_for_hash(aria)).encode()
+            (path_template(route_of(url)) + "\n" + normalize_for_hash(aria)).encode()
         ).hexdigest()[:16]
         state = State(
             id=state_id,

@@ -106,6 +106,31 @@ def check_url(url: str, *, allow_private: bool, resolver: Resolver | None = None
     return url.strip()
 
 
+def hash_route(fragment: str) -> str | None:
+    """A client-side route kept in the fragment: «#/fan/1» or «#!/fan/1» -> «/fan/1»."""
+    route = fragment[1:] if fragment.startswith("!") else fragment
+    return route if route.startswith("/") else None
+
+
+def route_of(url: str) -> str:
+    """The page's path, with a hash route when the site routes in the fragment.
+
+    «https://site.uz/#/fan/1» -> «/#/fan/1»: single-page sites that route with ``#/``
+    keep every page at «/», so without the fragment they would look like one page.
+    A plain anchor («#top») is not a route and is dropped.
+    """
+    parts = urlsplit(url)
+    path = parts.path or "/"
+    route = hash_route(parts.fragment)
+    return f"{path}#{route}" if route is not None else path
+
+
+def route_variants(path: str) -> list[str]:
+    """«/#/admin» -> [«/#/admin», «/admin»]: rules written for paths apply to hash routes."""
+    head, sep, route = path.partition("#")
+    return [path, route] if sep and route.startswith("/") else [path]
+
+
 def site_root(base_url: str) -> str:
     """The site's address without path or query, for joining a path to.
 

@@ -19,7 +19,7 @@ from yoriqnoma_core.explorer.ocr import OcrEngine
 from yoriqnoma_core.explorer.options import ExploreOptions
 from yoriqnoma_core.explorer.pseudonymize import PrivacyLedger
 from yoriqnoma_core.explorer.session import BrowserSession
-from yoriqnoma_core.safety.policy_engine import PolicyEngine
+from yoriqnoma_core.safety.policy_engine import PolicyEngine, glob_to_regex
 from yoriqnoma_core.safety.url_guard import HostGuard
 from yoriqnoma_schemas import BlockedRequest, Policy
 
@@ -54,7 +54,7 @@ class ScoutKit:
         capturer = Capturer(
             run_dir=scout_dir,
             ledger=ledger,
-            forbidden_patterns=list(policy.deny_paths),
+            forbidden_patterns=[glob_to_regex(p) for p in policy.deny_paths],
             max_height=opts.max_page_height,
             ocr=OcrEngine() if opts.ocr else None,
         )
