@@ -1,0 +1,6 @@
+{% load i18n %}<form class="net-switch{% if not internet_off %} online{% endif %}" hx-post="{% url 'internet' %}" hx-trigger="change" hx-swap="outerHTML">
+  <label title="{% if internet_off %}{% translate "Dastur faqat shu kompyuter va ichki tarmoqqa ulanadi. Internetdagi sayt uchun belgini olib tashlang." %}{% else %}{% translate "Dastur internetga ulana oladi. Uzish uchun belgilang." %}{% endif %}">
+    <input type="checkbox" name="off" value="1" autocomplete="off" {% if internet_off %}checked{% endif %}>
+    {% translate "Internetdan uzish" %}
+  </label>
+</form>

@@ -28,6 +28,16 @@ IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "tests", ".mypy_cache", 
 # what only Windows needs, and what the Ubuntu folder adds to uv.lock
 WINDOWS_ONLY = {"colorama"}
 EXTRA = {"zstandard", "tzdata"}
+# the list that stands in git instead of the files: folder -> (what it is, where it is from)
+LIST = "ROYXAT.txt"
+WHAT = {
+    "python": ("Python 3.12", "github.com/astral-sh/python-build-standalone (20261026)"),
+    "wheels": ("Python kutubxonalari", "pypi.org: python local/ubuntu/kutubxonalar.py"),
+    "chromium": ("Brauzer", "cdn.playwright.dev (Playwright 1.64.1, Linux headless shell)"),
+    "libs": ("Tizim kutubxonalari va shriftlar", "archive.ubuntu.com (Ubuntu 22.04, amd64)"),
+    "ollama": ("Ollama 0.40.15", "github.com/ollama/ollama/releases/tag/v0.40.15"),
+    "model": ("gemma4:26b modeli", "ollama pull gemma4:26b, keyin ~/.ollama/models"),
+}
 
 
 def code() -> None:
@@ -115,13 +125,27 @@ def problems() -> list[str]:
 def checksums() -> None:
     """yuklash.sh checks every file: a copy to the server may be cut short."""
     lines = []
-    for path in sorted(p for p in PACKETS.rglob("*") if p.is_file() and p.name != "SHA256SUMS"):
+    listed: dict[str, list[str]] = {name: [] for name in WHAT}
+    skip = {"SHA256SUMS", LIST}
+    for path in sorted(p for p in PACKETS.rglob("*") if p.is_file() and p.name not in skip):
         digest = hashlib.sha256()
         with path.open("rb") as fh:
             while chunk := fh.read(1 << 22):
                 digest.update(chunk)
-        lines.append(f"{digest.hexdigest()}  {path.relative_to(PACKETS).as_posix()}\n")
+        name = path.relative_to(PACKETS).as_posix()
+        lines.append(f"{digest.hexdigest()}  {name}\n")
+        size = path.stat().st_size
+        listed[name.split("/")[0]].append(f"  {name}  ({size:,} bayt)\n".replace(",", " "))
     (PACKETS / "SHA256SUMS").write_bytes("".join(lines).encode())
+    text = (
+        "PACKETS PAPKASIDAGI FAYLLAR\n\n"
+        "Bu fayllar katta (jami 20 GB), shuning uchun GitHub'da yo'q: bu yerda faqat nomlari.\n"
+        "Ular to'plangan kompyuterdagi Ubuntulinux/packets papkasida turadi. yuklash.sh ishlashi\n"
+        "uchun hammasi shu joyda bo'lishi kerak.\n"
+    )
+    for folder, (what, source) in WHAT.items():
+        text += f"\n{folder}/  -  {what}\n  Manba: {source}\n" + "".join(listed[folder])
+    (PACKETS / LIST).write_bytes(text.encode())
 
 
 def main() -> None:

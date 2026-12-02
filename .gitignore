@@ -46,5 +46,9 @@ secrets/
 .vscode/
 .claude/settings.local.json
 
-# The offline folder for Ubuntu is built by local/ubuntu/yigish.py (about 20 GB)
-Ubuntulinux/
+# The offline folder for Ubuntu is built by local/ubuntu/yigish.py. Its packets (about 20 GB)
+# stay on the computer; git has only their list. muhit/ and malumotlar/ appear on the server.
+Ubuntulinux/packets/*
+!Ubuntulinux/packets/ROYXAT.txt
+Ubuntulinux/muhit*/
+Ubuntulinux/malumotlar/

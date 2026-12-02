@@ -1,0 +1,13 @@
+<div id="check" {% if project.check_state == "running" %}hx-get="{% url 'project-check' project.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if project.check_state == "running" %}
+    <div class="card warnbox">Tekshirilmoqda: {% if project.mode == "account" %}berilgan login bilan saytga kirib, sahifalar va vazifalar o'rganilmoqda (bir necha daqiqa olishi mumkin){% endif %}{% if project.has_code %}kod skanerlanmoqda{% endif %}{% if project.uses_admin %}{% if project.has_code %}, {% endif %}admin paneliga kirib rollar o'qilmoqda{% if not project.has_code %}, so'ng har bir rol bilan sayt o'rganilmoqda (bir necha daqiqa olishi mumkin){% endif %}{% endif %}…{% if project.check_error %}<div class="muted small">{{ project.check_error }}</div>{% endif %}</div>
+  {% elif project.check_state == "failed" %}
+    <div class="card error"><b>Tekshiruv xatosi.</b><br>{{ project.check_error|linebreaksbr }}</div>
+  {% elif project.check_state == "done" and project.mode == "account" %}
+    {% with s=project.current_blueprint.stats %}<div class="card ok small">Saytga kirildi va o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi. Endi «Ishga tushirish»ni bosing.</div>{% endwith %}
+  {% elif project.check_state == "done" and project.mode == "admin" %}
+    {% with s=project.current_blueprint.stats %}<div class="card ok small">Admin paneliga kirildi, rollar o'qildi va sayt o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi. Tekshiruvda yaratilgan test foydalanuvchilar o'chirildi.{% for n in s.check_notes %}<br><span class="muted">{{ n }}</span>{% endfor %}</div>{% endwith %}
+  {% elif project.check_state == "done" and project.uses_admin %}
+    <div class="card ok small">Admin paneliga kirildi va rollar o'qildi. Endi «Ishga tushirish»da rolni tanlang.</div>
+  {% endif %}
+</div>

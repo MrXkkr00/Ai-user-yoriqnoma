@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block content %}
+<section class="hero">
+  <h1>{% translate "Salom!" %}</h1>
+  <p>{% translate "Bu dastur saytni o'rganadi va administratordan boshqa har bir rol uchun rasmli yo'riqnoma tayyorlaydi." %}</p>
+  <a class="button" href="{% url 'project-new' %}">+ {% translate "Yangi loyiha" %}</a>
+</section>
+
+<section class="card" hx-get="{% url 'system-status' %}" hx-trigger="load" hx-swap="innerHTML">
+  <p class="muted">{% translate "Tizim holati yuklanmoqda..." %}</p>
+</section>
+
+<h2>{% translate "Loyihalar" %}</h2>
+{% if projects %}
+<div class="grid">
+  {% for p in projects %}
+  <div class="card project-card">
+    <a class="card-link" href="{% url 'project-detail' p.pk %}" aria-label="{{ p.name }}"></a>
+    <details class="card-menu">
+      <summary aria-label="{% translate 'Amallar' %}">⋮</summary>
+      <div class="card-menu-list">
+        <a href="{% url 'project-edit' p.pk %}">{% translate "Tahrirlash" %}</a>
+        <form method="post" action="{% url 'project-delete' p.pk %}" onsubmit="return confirm('«{{ p.name|escapejs }}» loyihasi va uning barcha fayllari oʻchirilsinmi? Buni qaytarib boʻlmaydi.');">{% csrf_token %}
+          <button type="submit" class="danger-link">{% translate "O'chirish" %}</button>
+        </form>
+      </div>
+    </details>
+    <h3>{{ p.name }}</h3>
+    <p class="muted">{{ p.base_url }}</p>
+    <p class="muted">{% if p.source_dir %}{% translate "Kod papkasi bor" %}{% else %}{% translate "Kodsiz loyiha" %}{% endif %}</p>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">{% translate "Hali loyiha yo'q. «Yangi loyiha» tugmasi bilan boshlang." %}</div>
+{% endif %}
+{% endblock %}
