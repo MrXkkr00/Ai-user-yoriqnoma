@@ -87,3 +87,73 @@ def test_site_on_the_internet_is_explained_to_the_user(client: Any, guarded: Non
 def test_settings_refuse_an_ollama_on_the_internet(client: Any, guarded: None) -> None:
     data = {"ollama_host": PUBLIC, "ollama_model": "m", "num_ctx": 24576, "language": "uz"}
     assert "internetdan uzilgan" in client.post("/settings/", data).content.decode()
+
+
+def test_every_new_entry_starts_cut_off(client: Any) -> None:
+    client.get("/")
+    client.post("/internet/", {})
+    client.get("/settings/")
+    assert net.online()  # the same visit: the user's choice stays
+    from django.test import Client
+
+    Client().get("/")  # the browser was closed and the program opened again
+    assert not net.online()
+
+
+def test_entry_does_not_cut_a_running_job(client: Any) -> None:
+    from django.test import Client
+
+    project = Project.objects.create(name="R", slug="r", mode="account", base_url=PUBLIC)
+    net.set_online(True)
+    Project.objects.filter(pk=project.pk).update(check_state="running")
+    Client().get("/")
+    assert net.online()
+    Project.objects.filter(pk=project.pk).update(check_state="done")
+    Client().get("/")
+    assert not net.online()
+
+
+def test_a_job_that_died_with_the_computer_does_not_keep_the_internet_on() -> None:
+    from datetime import timedelta
+
+    from django.test import Client
+    from django.utils import timezone
+
+    from projects.admin_access import roles_blueprint
+    from runs.models import Run
+    from yoriqnoma_local import middleware
+
+    project = Project.objects.create(name="D", slug="d", mode="account", base_url=PUBLIC)
+    version = _new_version(project, roles_blueprint(project, []), "discovered")
+    run = Run.objects.create(
+        project=project, blueprint=version, output="full", status="running", run_dir="x"
+    )
+    old = middleware.PROCESS_STARTED - timedelta(days=20)
+    Run.objects.filter(pk=run.pk).update(started_at=old, created_at=old)
+    net.set_online(True)
+    Client().get("/")
+    assert not net.online()
+    Run.objects.filter(pk=run.pk).update(started_at=timezone.now())
+    net.set_online(True)
+    Client().get("/")
+    assert net.online()  # this one is really running
+
+
+def test_start_of_the_program_cuts_the_internet(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> None:
+    project = Project.objects.create(
+        name="C", slug="c", mode="account", base_url=PUBLIC, check_state="running"
+    )
+    from django.core import management
+
+    from yoriqnoma_local import launcher
+
+    net.set_online(True)
+    monkeypatch.setattr(management, "call_command", lambda *a, **k: None)
+    monkeypatch.setattr("yoriqnoma_local.health.all_checks", lambda host, model: [])
+    monkeypatch.setattr(launcher, "serve", lambda port: None)
+    launcher.main(["--no-browser", "--no-worker"])
+    assert not net.online()
+    project.refresh_from_db()
+    assert project.check_state == "failed" and "qayta bosing" in project.check_error

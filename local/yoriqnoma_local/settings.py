@@ -56,6 +56,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "yoriqnoma_local.middleware.OfflineOnEntry",
 ]
 
 ROOT_URLCONF = "yoriqnoma_local.urls"

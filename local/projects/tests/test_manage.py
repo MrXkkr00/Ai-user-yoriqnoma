@@ -204,3 +204,11 @@ def test_page_refreshes_itself_when_the_check_is_over(client: Any) -> None:
     html = client.get(page).content.decode()
     assert "Ko'rib chiqish" in html and "sahifalar: 3" in html
     assert "every 2s" not in html  # no endless refresh
+
+
+def test_a_whole_row_of_the_run_history_opens_the_run(
+    client: Any, tmp_path: Path, settings: Any
+) -> None:
+    project, run, _ = _project_with_run(tmp_path, settings)
+    html = client.get(f"/projects/{project.pk}/").content.decode()
+    assert f'<tr class="row-link"><td><a href="/runs/{run.pk}/">' in html

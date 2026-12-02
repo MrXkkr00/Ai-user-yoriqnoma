@@ -9,7 +9,7 @@ from yoriqnoma_local import health, launcher
 
 
 @pytest.fixture
-def recorded(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def recorded(monkeypatch: pytest.MonkeyPatch, settings: Any) -> dict[str, Any]:
     """Replace migrate, the web server, the worker and checks with recorders."""
     calls: dict[str, Any] = {"commands": []}
 
@@ -18,6 +18,7 @@ def recorded(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     monkeypatch.setattr(management, "call_command", fake_call_command)
     monkeypatch.setattr(launcher, "serve", lambda port: calls.setdefault("port", port))
+    monkeypatch.setattr(launcher, "stop_dead_checks", lambda: None)
     monkeypatch.setattr(launcher, "start_worker", lambda: calls.setdefault("worker", None))
     monkeypatch.setattr(health, "all_checks", lambda host, model: [])
     monkeypatch.setattr(
@@ -25,6 +26,7 @@ def recorded(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         "load",
         classmethod(lambda cls: SimpleNamespace(ollama_host="h", ollama_model="m")),
     )
+    # ``settings`` gives the test a var/ folder of its own: a start cuts the internet there
     monkeypatch.delenv("YORIQNOMA_LOCAL_PORT", raising=False)
     return calls
 

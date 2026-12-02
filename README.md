@@ -79,7 +79,8 @@ qisqa ko'rsatma: [local/ubuntu/OQING.txt](local/ubuntu/OQING.txt).
 
 ### Internetdan uzish
 
-Har sahifaning tepasida **«Internetdan uzish»** belgisi bor. Boshida u belgilangan bo'ladi:
+Har sahifaning tepasida **«Internetdan uzish»** belgisi bor. Dasturga har kirganda
+u belgilangan bo'ladi:
 
 - dastur faqat shu kompyuter va ichki tarmoqdagi saytlarga ulanadi;
 - internetdagi sayt uchun yo'riqnoma kerak bo'lsa, belgini olib tashlaysiz.

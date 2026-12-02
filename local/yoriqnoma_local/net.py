@@ -1,7 +1,8 @@
 """«Internetdan uzish» (TZ FR-L14): may this program talk to the internet?
 
-Off by default: only this computer and the private network can be reached. The user
-unticks the box at the top of the page to study a site on the internet. The state is one
+Off by default, and off again every time the program is started or opened anew in a
+browser: only this computer and the private network can be reached. The user unticks the
+box at the top of the page to study a site on the internet. The state is one
 file (``var/internet.on``), so the web process, the worker and a running job all see a
 change at once; a missing file means «cut off».
 

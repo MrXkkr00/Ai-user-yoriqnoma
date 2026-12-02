@@ -70,7 +70,7 @@
   <h2>Ishlar tarixi</h2>
   {% if runs %}
   <table><tr><th>№</th><th>Natija turi</th><th>Rol</th><th>Holat</th><th>Sana</th></tr>
-    {% for r in runs %}<tr><td><a href="{% url 'run-detail' r.pk %}">{{ r.pk }}</a></td><td>{{ r.get_output_display }}</td><td>{{ r.role|default:"—" }}</td>
+    {% for r in runs %}<tr class="row-link"><td><a href="{% url 'run-detail' r.pk %}">{{ r.pk }}</a></td><td>{{ r.get_output_display }}</td><td>{{ r.role|default:"—" }}</td>
       <td><span class="badge s-{{ r.status }}">{{ r.get_status_display }}</span></td><td>{{ r.created_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}
   </table>
   {% else %}<p class="muted">Hali ish yo'q.</p>{% endif %}

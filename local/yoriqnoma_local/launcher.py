@@ -45,6 +45,16 @@ def start_worker() -> subprocess.Popen[bytes]:
     )
 
 
+def stop_dead_checks() -> None:
+    """A check that ran when the program was closed cannot be running now."""
+    from projects.models import Project
+
+    Project.objects.filter(check_state="running").update(
+        check_state="failed",
+        check_error="Tekshiruv paytida dastur yopilgan. «Tekshirish»ni qayta bosing.",
+    )
+
+
 def serve(port: int) -> None:
     from waitress import serve as waitress_serve
 
@@ -78,6 +88,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     django.setup()
     management.call_command("migrate", interactive=False, verbosity=0)
     management.call_command("collectstatic", interactive=False, verbosity=0)
+
+    from yoriqnoma_local import net
+
+    net.set_online(False)  # every start begins cut off from the internet (TZ FR-L14)
+    stop_dead_checks()
 
     from settings_app.models import AppSettings
     from yoriqnoma_local.health import all_checks
