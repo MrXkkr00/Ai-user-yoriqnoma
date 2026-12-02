@@ -9,7 +9,10 @@ says when something there is missing or does not match ``uv.lock``.
 
 from __future__ import annotations
 
+import base64
+import gzip
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -26,6 +29,7 @@ CODE = ["yoriqnoma_local", "projects", "runs", "settings_app", "templates", "sta
 LIBRARIES = ["schemas", "scanner", "core"]
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "tests", ".mypy_cache", ".ruff_cache")
 # what only Windows needs, and what the Ubuntu folder adds to uv.lock
+SMALL = 1 << 20  # smaller model files travel inside model_yuklash.sh
 WINDOWS_ONLY = {"colorama"}
 EXTRA = {"zstandard", "tzdata"}
 # the list that stands in git instead of the files: folder -> (what it is, where it is from)
@@ -56,6 +60,27 @@ def code() -> None:
         unix(LOCAL / "ubuntu" / name, target / "ubuntu" / name)
     for name in ("yuklash.sh", "start.sh", "OQING.txt"):
         unix(LOCAL / "ubuntu" / name, OUT / name)
+
+
+def model_script() -> None:
+    """model_yuklash.sh: one file that downloads the model (its small files are inside it)."""
+    model = PACKETS / "model"
+    files = sorted(p for p in model.rglob("*") if p.is_file())
+    big = [p for p in files if p.stat().st_size >= SMALL]
+    packed = io.BytesIO()
+    with gzip.GzipFile(fileobj=packed, mode="wb", mtime=0) as gz:
+        with tarfile.open(fileobj=gz, mode="w") as tar:
+            for path in files:
+                if path in big:
+                    continue
+                entry = tarfile.TarInfo(path.relative_to(model).as_posix())
+                entry.size = path.stat().st_size
+                tar.addfile(entry, io.BytesIO(path.read_bytes()))
+    rows = "\n".join(f'  "{p.name.removeprefix("sha256-")} {p.stat().st_size}"' for p in big)
+    text = (LOCAL / "ubuntu" / "model_yuklash.sh").read_text(encoding="utf-8")
+    text = text.replace("@@BIG@@", rows)
+    text = text.replace("@@SMALL@@", base64.encodebytes(packed.getvalue()).decode().strip())
+    (OUT / "model_yuklash.sh").write_bytes(text.replace("\r\n", "\n").encode())
 
 
 def unix(source: Path, target: Path) -> None:
@@ -157,6 +182,7 @@ def main() -> None:
     if found:
         raise SystemExit("packets to'liq emas")
     checksums()
+    model_script()
     print(f"Tayyor: {OUT}")
 
 
