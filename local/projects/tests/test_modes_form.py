@@ -51,7 +51,7 @@ def test_code_mode_needs_a_folder_and_admin_mode_a_password() -> None:
 
 
 def test_mode_three_pages_and_no_blueprint_output(client: Any) -> None:
-    """Mode 3 after «Tekshirish»: roles only; pages open, "blueprint" output is refused."""
+    """Mode 1 after «Tekshirish»: roles only; pages open, "blueprint" output is refused."""
     from projects.admin_access import roles_blueprint
     from projects.models import Project
     from projects.services import _new_version, role_options
@@ -209,3 +209,26 @@ def test_form_has_no_mailbox_fields_and_the_app_picks_one(
     monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200))
     assert auto_mailbox(project) == ("mailpit", "http://127.0.0.1:8025")
     assert auto_mailbox(project, "D:/pochta") == ("dir", "D:/pochta")  # --mailbox wins
+
+
+def test_new_account_project_page_keeps_the_login(client: Any) -> None:
+    """Creating through the page (not only editing) saves the role owner's login."""
+    from projects.models import Project
+    from projects.services import accounts_for
+
+    answer = client.post("/projects/new/", _account_form(name="Yangi sayt"))
+    assert answer.status_code == 302
+    project = Project.objects.get(name="Yangi sayt")
+    given = accounts_for(project)
+    assert given == {"sotuv_menejeri": {"A": ("menejer@shop.example.uz", "Parol-12345")}}
+
+
+def test_modes_are_numbered_in_the_form_order(client: Any) -> None:
+    from projects.models import Project
+
+    order = [key for key, _ in Project.MODES]
+    assert order == ["admin", "account", "code", "code_admin"]
+    assert Project(mode="account").mode_title.startswith("2-rejim: Sayt linki + bitta")
+    page = client.get("/projects/new/").content.decode()
+    assert page.index("1-rejim: Sayt linki + admin login") < page.index("2-rejim: Sayt linki")
+    assert "4-rejim: Kod + sayt linki + admin login" in page

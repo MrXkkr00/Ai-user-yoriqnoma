@@ -1,4 +1,4 @@
-"""Test users through the admin panel, and cleaning up after the job (local modes 2, 3).
+"""Test users through the admin panel, and cleaning up after the job (local modes 1, 4).
 
     start()            separate browser, guarded admin context, adapter chosen, signed in
     list_roles()       roles offered by the admin's "new user" form (admin-like excluded)

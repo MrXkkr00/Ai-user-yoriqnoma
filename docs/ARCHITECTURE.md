@@ -52,9 +52,9 @@ ai-user-yoriqnoma/
 │   │       │                      # assemble.py, validate.py, coverage.py, cache.py
 │   │       ├── render/            # images.py, html.py, pdf.py, docx.py,
 │   │       │                      # search_index.py, templates/
-│   │       ├── discovery/         # kodsiz razvedka (server B, lokal 3-rejim): crawler, js_routes,
+│   │       ├── discovery/         # kodsiz razvedka (server B, lokal 1-rejim): crawler, js_routes,
 │   │       │                      # forms, network_infer, auth_flow, agent, blueprint_builder, merge, run
-│   │       ├── provision/         # admin orqali test foydalanuvchilar (lokal 2- va 3-rejim): guard,
+│   │       ├── provision/         # admin orqali test foydalanuvchilar (lokal 1- va 4-rejim): guard,
 │   │       │                      # django_admin, form_admin, agent_admin, provisioner
 │   │       └── pipeline.py        # run_explore(), run_write(), run_render() — dasturlar chaqiradi
 │   ├── fixtures/demo_shop/        # poligon (§10)
@@ -500,8 +500,8 @@ class AppSettings(models.Model):          # yagona yozuv (singleton)
 
 class Project(models.Model):
     name; slug; mode = CharField(choices=code|code_admin|admin)   # FR-L13
-    source_dir = CharField(blank=True)                      # 1- va 2-rejimda kod papkasi
-    admin_login; admin_password_enc = BinaryField(null=True); admin_path   # 2- va 3-rejim (SEC-18)
+    source_dir = CharField(blank=True)                      # 3- va 4-rejimda kod papkasi
+    admin_login; admin_password_enc = BinaryField(null=True); admin_path   # 1- va 4-rejim (SEC-18)
     check_state; check_error                                # «Tekshirish» natijasi
     base_url = URLField(); environment = CharField(choices=staging|production)
     mailbox_kind = CharField(choices=mailpit|dir); mailbox_target = CharField()
@@ -561,7 +561,7 @@ class InputRequest(models.Model): run = FK; kind; message; value_enc = BinaryFie
 | `/projects/<id>/runs/new/` | Rol variantlari (kartalar, bir yoki bir nechta), natija turi (3 ta radio karta), model, formatlar |
 | `/runs/<id>/` | Progress (`/runs/<id>/status/` partial, har 2 s), log, input formasi, bekor qilish, natijalar (yuklab olish; blueprint/bundle uchun "server sahifasida yuklang" ko'rsatmasi) |
 | `/runs/<id>/files/<name>` | Yuklab olish (faqat `run_dir` ichidagi fayllar, path traversal himoyasi) |
-| `POST /runs/<id>/cleanup/` | Test foydalanuvchilarni tozalashni qayta urinish (2- va 3-rejim) |
+| `POST /runs/<id>/cleanup/` | Test foydalanuvchilarni tozalashni qayta urinish (1- va 4-rejim) |
 | `POST /runs/<id>/open-folder/` | Papkani ochish: Windows'da `os.startfile`, Linux'da `xdg-open` |
 | `/settings/` | Ollama (host, model ro'yxati, ulanish testi) |
 | `/eval/` | Modellarni solishtirish natijalari |
@@ -575,7 +575,7 @@ manage.py write   --run <id> [--model gemma4:26b]
 manage.py render  --run <id> [--formats html,pdf,docx]
 manage.py run     --project <slug> --output full|blueprint|bundle [--role <id> ...] [--list-roles] [--model ...]
 manage.py bundle  --run <id> --out bundle.zip
-manage.py cleanup --run <id>                      # 2- va 3-rejim: saytda qolgan test foydalanuvchilarni o'chirish
+manage.py cleanup --run <id>                      # 1- va 4-rejim: saytda qolgan test foydalanuvchilarni o'chirish
 manage.py eval    --golden tests/golden/ --models gemma4:26b,qwen3.6:27b
 ```
 
@@ -833,13 +833,13 @@ Lokal dastur (F0–F4, T00–T20, T29, T30) va server dastur (F5–F6, T21–T28
 
 **Server, B rejimi (`scout/`):** `kit.ScoutKit` — core'ning brauzer sessiyasi, firewall va almashtirish (PrivacyLedger) qismlaridan; `crawler` — tarmoq javoblaridan faqat JSON kalit nomlari olinadi; `auth_flow` — kirish va ro'yxatdan o'tish formalari (so'zlar bo'yicha, noaniq bo'lsa Haiku), tasdiqlash xatidagi kod formasi topiladi va `verify_email` qadami unga yoziladi; `agent` — Claude tool use'i LLMProvider orqali structured output sifatida (`AgentAction`), har amal PolicyEngine'dan o'tadi, formaga faqat vositaning o'z to'qima qiymatlari yoziladi, production va passiv rejimda forma to'ldirilmaydi; `validation_probe` — rol sahifalaridagi formaga bo'sh qiymat yuborib, saytning o'z xato xabarlarini `msg:` qoidasi sifatida oladi (faqat staging); `blueprint_builder` — mehmonga ochilgan sahifa `guest`, faqat kirgandan keyin ochilgan sahifa maqsadli rol, admin'ga o'xshash yo'l va faqat JS'da ko'ringan sahifa `excluded`; `merge` — A+B. Razvedka akkaunti identiteti: `<rol>.s.<xesh>@<YORIQNOMA_MAIL_DOMAIN>`. Har bir ishning agent byudjeti: ish byudjetining `YORIQNOMA_SCOUT_AGENT_SHARE` qismi (standart 40%).
 
-**Lokal dastur: to'rt rejim (FR-L13, SEC-18).** 4-rejim (`account`): `Project.account_role` + bitta `ProjectAccount` (A, Fernet); «Tekshirish» brauzersiz `projects.services.account_blueprint` bilan bitta rolli blueprint yaratadi; ishda `discover_blueprint` berilgan akkaunt bilan kiradi, hech narsa yaratilmaydi va tozalash yo'q. Kodsiz rejimlarda (3, 4) `Project.extra_urls` — vergul bilan yozilgan qo'shimcha kirish sahifalari (faqat shu sayt: bir xil sxema va domen); ular `DiscoveryInput.start_urls` orqali mehmon va rol bo'yicha aylanishga qo'shiladi. Rejimlar formada kodsizlari birinchi bo'lib ko'rsatiladi. 3- va 4-rejimda razvedka `DISCOVERY_MAX_PAGES=150` sahifagacha har bir havolani kuzatadi (har shablondan ikkita namuna). `Project.mode`: `code`, `code_admin`, `admin`, `account`; admin login `Project.admin_login` + `admin_password_enc` (Fernet) + `admin_path`. «Tekshirish» (`projects.services.check_project`, Huey vazifasi, sahifa HTMX bilan kutadi): kod skani (1, 2) va admin rollari (`projects.admin_access.check_admin`). 2-rejimda koddagi rol admin roli bilan moslanadi (`BlueprintVersion.stats["admin_roles"]`), 3-rejimda faqat rollardan iborat blueprint saqlanadi (`source="admin"`). Ish (`runs.services.explore_with_test_users`): `ProvisionSession.create` — maqsadli rol uchun A va B, 2-rejimda kerakli yordamchi rollar uchun A; 3-rejimda `discover_blueprint` (core `discovery.run.discover_site`, Ollama bilan) yangi blueprint (`source="discovered"`) yaratadi; keyin `run_explore`; `finally` ichida `ProvisionSession.cleanup(own_objects)`, natija `Run.stats["cleanup"]` da. Qayta tozalash: `/runs/<id>/cleanup/`, `manage.py cleanup --run <id>`.
+**Lokal dastur: to'rt rejim (FR-L13, SEC-18).** 2-rejim (`account`): `Project.account_role` + bitta `ProjectAccount` (A, Fernet); «Tekshirish» brauzersiz `projects.services.account_blueprint` bilan bitta rolli blueprint yaratadi; ishda `discover_blueprint` berilgan akkaunt bilan kiradi, hech narsa yaratilmaydi va tozalash yo'q. Kodsiz rejimlarda (1, 2) `Project.extra_urls` — vergul bilan yozilgan qo'shimcha kirish sahifalari (faqat shu sayt: bir xil sxema va domen); ular `DiscoveryInput.start_urls` orqali mehmon va rol bo'yicha aylanishga qo'shiladi. Rejimlar formada kodsizlari birinchi bo'lib ko'rsatiladi. 1- va 2-rejimda razvedka `DISCOVERY_MAX_PAGES=150` sahifagacha har bir havolani kuzatadi (har shablondan ikkita namuna). `Project.mode`: `code`, `code_admin`, `admin`, `account`; admin login `Project.admin_login` + `admin_password_enc` (Fernet) + `admin_path`. «Tekshirish» (`projects.services.check_project`, Huey vazifasi, sahifa HTMX bilan kutadi): kod skani (3, 4) va admin rollari (`projects.admin_access.check_admin`). 4-rejimda koddagi rol admin roli bilan moslanadi (`BlueprintVersion.stats["admin_roles"]`), 1-rejimda faqat rollardan iborat blueprint saqlanadi (`source="admin"`). Ish (`runs.services.explore_with_test_users`): `ProvisionSession.create` — maqsadli rol uchun A va B, 4-rejimda kerakli yordamchi rollar uchun A; 1-rejimda `discover_blueprint` (core `discovery.run.discover_site`, Ollama bilan) yangi blueprint (`source="discovered"`) yaratadi; keyin `run_explore`; `finally` ichida `ProvisionSession.cleanup(own_objects)`, natija `Run.stats["cleanup"]` da. Qayta tozalash: `/runs/<id>/cleanup/`, `manage.py cleanup --run <id>`.
 
 **Core `provision/`:** `base` (AdminCredentials, RoleCandidate, CreatedUser, Ledger — `provision.json`), `guard.ProvisionGuard` (admin sessiyasi firewall'i, yangi id'lar javobdan o'rganiladi), adapterlar — `django_admin.DjangoAdminAdapter` (login, foydalanuvchi modeli admin indeksidan, rol: `role`-ga o'xshash select yoki `groups`, add → change formasi, `<model>/<id>/delete/`), `form_admin.FormAdminAdapter` (parol + email + rol maydoni bor forma, ro'yxatdagi qatorning o'chirish tugmasi), `agent_admin.AgentAdminAdapter` (Ollama, faqat boshqalari mos kelmasa), `provisioner.Provisioner` (alohida brauzer, adapter tanlash, rollar, yaratish, tozalash).
 
 **Core `discovery/`:** serverning `scout` paketidagi Django'siz qismlar shu yerga ko'chirildi (`urls`, `js_routes`, `forms`, `network_infer`, `crawler`, `auth_flow`, `blueprint_builder`, `merge`, `kit`, `agent`, `validation_probe`, `run`). Rate limit, robots.txt, JS fayllarni olish va LLM provayder dasturdan beriladi. Serverda faqat `scout/preflight.py` va `scout/discover.py` (safe_get, Redis rate limit, Claude) qoldi.
 
-**Admin sessiyasi kutish vaqtlari:** sahifa 60 s, login yoki saqlash javobi 45 s, tarmoq tinchlanishi ko'pi bilan 10 s (xato emas). Bir usul timeout bo'lsa keyingisi sinaladi, sabablar yakuniy xabarda. 3-rejimda birinchi ishdan keyin ham admin panelidagi boshqa rollar tanlanadigan bo'lib qoladi (razvedka blueprint'iga qo'shiladi); «Blueprint» natija turi 3-rejimda yo'q.
+**Admin sessiyasi kutish vaqtlari:** sahifa 60 s, login yoki saqlash javobi 45 s, tarmoq tinchlanishi ko'pi bilan 10 s (xato emas). Bir usul timeout bo'lsa keyingisi sinaladi, sabablar yakuniy xabarda. 1-rejimda birinchi ishdan keyin ham admin panelidagi boshqa rollar tanlanadigan bo'lib qoladi (razvedka blueprint'iga qo'shiladi); «Blueprint» natija turi 1-rejimda yo'q.
 
 **Server, deploy (`server/docker/`):** worker ikki tarmoqda: `internal` (internetsiz; postgres, redis, minio, mailpit) va `egress` (internet, `egress-firewall.sh` qoidalari bilan). Har ish alohida jarayonda (`--max-tasks-per-child=1`); har ish uchun alohida konteyner emas (SEC-11 shu darajada). Batafsil: `docs/DEPLOY.md`.
 

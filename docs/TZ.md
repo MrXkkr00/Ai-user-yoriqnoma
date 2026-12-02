@@ -23,9 +23,10 @@ Menejer kabi xodim rollari uchun esa shu rolning ishlari: masalan, buyurtmalarni
 
 | Kim | Vaziyat | Ishlatadigan dastur va natija |
 |---|---|---|
-| Ishlab chiquvchi yoki jamoa | Kodi bor, hammasi lokal bo'lsin | Lokal (1-rejim) → "To'liq yo'riqnoma" |
-| Ishlab chiquvchi yoki jamoa | Kodi va admin logini bor, test akkauntlarni qo'lda ochishni xohlamaydi | Lokal (2-rejim) → "To'liq yo'riqnoma" |
-| Sayt egasi | Kodi yo'q, admin logini bor, hammasi lokal bo'lsin | Lokal (3-rejim) → "To'liq yo'riqnoma" |
+| Sayt egasi | Kodi yo'q, admin logini bor, hammasi lokal bo'lsin | Lokal (1-rejim) → "To'liq yo'riqnoma" |
+| Sayt egasi yoki xodim | Kodi ham, admin logini ham yo'q, bitta rolning login va paroli bor | Lokal (2-rejim) → "To'liq yo'riqnoma" |
+| Ishlab chiquvchi yoki jamoa | Kodi bor, hammasi lokal bo'lsin | Lokal (3-rejim) → "To'liq yo'riqnoma" |
+| Ishlab chiquvchi yoki jamoa | Kodi va admin logini bor, test akkauntlarni qo'lda ochishni xohlamaydi | Lokal (4-rejim) → "To'liq yo'riqnoma" |
 | Ishlab chiquvchi yoki jamoa | Kodi bor, sayt internetda, Claude sifati kerak | Lokal → "Blueprint" → Server A |
 | Ichki tarmoqdagi tizim egasi | Server saytga kira olmaydi | Lokal → "Bundle" → Server A' |
 | Sayt egasi | Kodi qo'lida yo'q | Server B (faqat URL) |
@@ -108,7 +109,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - akkaunt kerakmi (vosita o'zi ro'yxatdan o'ta oladimi yoki sayt egasi berishi kerakmi).
 
   Bitta yoki bir nechta rol tanlanadi; har bir rol uchun **alohida** yo'riqnoma yoziladi. Chiqarib tashlangan rollar ham sababi bilan ko'rsatiladi, lekin ularni tanlab bo'lmaydi. Terminal buyruqlarida: `--list-roles` (variantlar ro'yxati) va `--role <id>`.
-- **FR-RL4. Rol akkauntlari.** O'zi ro'yxatdan o'ta oladigan rol (odatda oddiy foydalanuvchi) uchun vosita o'zi ro'yxatdan o'tadi. Boshqa rollar uchun sayt egasi shu roldagi test akkauntlarini beradi (A, kerak bo'lsa B). Lokal 2- va 3-rejimda esa akkauntlarni vosita admin login orqali o'zi yaratadi va ish oxirida o'chiradi (FR-L13). Kirgandan keyin akkaunt haqiqatan tanlangan rolda ekani va admin yoki adminga o'xshash huquqi yo'qligi tekshiriladi (SEC-6). Akkaunt boshqa rolda yoki adminga o'xshash bo'lsa, ish to'xtaydi.
+- **FR-RL4. Rol akkauntlari.** O'zi ro'yxatdan o'ta oladigan rol (odatda oddiy foydalanuvchi) uchun vosita o'zi ro'yxatdan o'tadi. Boshqa rollar uchun sayt egasi shu roldagi test akkauntlarini beradi (A, kerak bo'lsa B). Lokal 1- va 4-rejimda esa akkauntlarni vosita admin login orqali o'zi yaratadi va ish oxirida o'chiradi (FR-L13). Kirgandan keyin akkaunt haqiqatan tanlangan rolda ekani va admin yoki adminga o'xshash huquqi yo'qligi tekshiriladi (SEC-6). Akkaunt boshqa rolda yoki adminga o'xshash bo'lsa, ish to'xtaydi.
 
 ### 4.1. Skaner — `yoriqnoma_scanner`, lokal dastur ichida (FR-S)
 
@@ -267,16 +268,16 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - **FR-L2. O'z bazasi.** `var/local.sqlite3` — loyihalar, ishlar, hodisalar va sozlamalar uchun. Test akkaunt parollari Fernet bilan shifrlanadi, kalit `var/secret.key` faylida.
 - **FR-L3. Loyiha.** Har bir loyiha uchun saqlanadi:
   - nomi;
-  - rejim (FR-L13): kod + link, kod + link + admin login, yoki link + admin login;
-  - kod papkasining yo'li (1- va 2-rejimda majburiy, 3-rejimda yo'q);
-  - admin login, paroli (Fernet bilan shifrlangan) va admin panel manzili (2- va 3-rejimda; manzil ixtiyoriy);
+  - rejim (FR-L13): 1) link + admin login, 2) link + bitta rolning login va paroli, 3) kod + link, 4) kod + link + admin login;
+  - kod papkasining yo'li (3- va 4-rejimda majburiy, 1-rejimda yo'q);
+  - admin login, paroli (Fernet bilan shifrlangan) va admin panel manzili (1- va 4-rejimda; manzil ixtiyoriy);
   - base URL (lokal dasturda muhit har doim production: xavfli amallar tasdiqlash oynasigacha boriladi, formada tanlov yo'q);
   - test akkauntlar — rol bo'yicha (FR-RL4);
   - pochta formada so'ralmaydi: dastur o'zi tanlaydi — kompyuterda Mailpit ishlayotgan bo'lsa (`127.0.0.1:8025`, `YORIQNOMA_MAILPIT_URL`) shuni oladi, bo'lmasa pochtasiz ishlaydi (tasdiqlash xatlari o'qilmaydi); `manage.py scan --mailbox` bilan berilgani ustun;
   - til.
 - **FR-L4. Rol va natija turini tanlash.** Har bir ishni boshlashda foydalanuvchi maqsadli rol(lar)ni variantlardan tanlaydi (FR-RL3) va uchta natija turidan birini tanlaydi:
   - **To'liq yo'riqnoma** — skan → blueprint ko'rib chiqish → tadqiqot → yozish (Ollama) → render (HTML, PDF, DOCX);
-  - **Blueprint (server A uchun)** — skan → ko'rib chiqish → `blueprint.json` (3-rejimda yo'q: u yerda blueprint faqat ish davomida saytdan o'rganiladi va ish natijalarida chiqadi);
+  - **Blueprint (server A uchun)** — skan → ko'rib chiqish → `blueprint.json` (1-rejimda yo'q: u yerda blueprint faqat ish davomida saytdan o'rganiladi va ish natijalarida chiqadi);
   - **Bundle (server A' uchun)** — skan → ko'rib chiqish → tadqiqot → `bundle.zip`.
 - **FR-L5. Blueprint ko'rib chiqish.** Skandan keyin foydalanuvchi quyidagilarni ko'radi va o'zgartira oladi:
   - rollar (tasnifi va sababi bilan), sahifalar, obyektlar va flow'lar ro'yxati;
@@ -307,18 +308,18 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 
   Ular UI bilan bir xil servislarni chaqiradi.
 - **FR-L11. Ishga tushish tekshiruvlari.** Ollama ishlayaptimi, model bormi, Playwright chromium o'rnatilganmi, base URL ochiladimi — har biri uchun aniq o'zbekcha yechim xabari chiqariladi.
-- **FR-L13. Uch rejim (loyiha yaratishda tanlanadi).** Lokal dastur bitta; foydalanuvchi «Sizda nima bor?» savoliga javob beradi va faqat shu rejimga kerakli ma'lumotni kiritadi:
+- **FR-L13. To'rt rejim (loyiha yaratishda tanlanadi; raqamlar formadagi tartibda).** Lokal dastur bitta; foydalanuvchi «Sizda nima bor?» savoliga javob beradi va faqat shu rejimga kerakli ma'lumotni kiritadi:
 
   | Rejim | Kiritiladi | Rollar | Test akkauntlar |
   |---|---|---|---|
-  | 1. Kod + sayt linki | kod papkasi yo'li, URL | koddan | o'zi ro'yxatdan o'tadi yoki sayt egasi beradi |
-  | 2. Kod + sayt linki + admin login | kod papkasi yo'li, URL, admin login va paroli, admin panel manzili (ixtiyoriy) | koddan; admin panelidagi rol bilan moslanadi | admin panelida vosita yaratadi |
-  | 4. Sayt linki + bitta rolning login va paroli | URL, rol nomi, shu rol egasining logini va paroli (admin kerak emas) | formada berilgan bitta rol (adminga o'xshash bo'lsa rad etiladi) | egasi bergan akkaunt; saytda hech narsa yaratilmaydi, tozalash kerak emas |
-  | 3. Sayt linki + admin login | URL, admin login va paroli, admin panel manzili (ixtiyoriy) | admin panelining «yangi foydalanuvchi» formasidan | admin panelida vosita yaratadi |
+  | 1. Sayt linki + admin login (kodsiz) | URL, admin login va paroli, admin panel manzili (ixtiyoriy) | admin panelining «yangi foydalanuvchi» formasidan | admin panelida vosita yaratadi |
+  | 2. Sayt linki + bitta rolning login va paroli | URL, rol nomi, shu rol egasining logini va paroli (admin kerak emas); loyiha yaratilganda akkaunt «Test akkauntlar» ga o'zi yoziladi | formada berilgan bitta rol (adminga o'xshash bo'lsa rad etiladi) | egasi bergan akkaunt; saytda hech narsa yaratilmaydi, tozalash kerak emas |
+  | 3. Kod + sayt linki | kod papkasi yo'li, URL | koddan | o'zi ro'yxatdan o'tadi yoki sayt egasi beradi |
+  | 4. Kod + sayt linki + admin login | kod papkasi yo'li, URL, admin login va paroli, admin panel manzili (ixtiyoriy) | koddan; admin panelidagi rol bilan moslanadi | admin panelida vosita yaratadi |
 
-  - Kodsiz rejimlarda (3, 4) asosiy havoladan tashqari shu saytning bir nechta kirish sahifasini vergul bilan yozish mumkin; vosita ulardan ham boshlab barcha havolalarni ko'rib chiqadi. Formada kodsiz rejimlar birinchi ko'rsatiladi.
-- «Tekshirish» tugmasi: kod skanerlanadi (1, 2) va admin paneliga kirib rollar o'qiladi (2, 3). Keyin rol variantlardan tanlanadi (FR-RL3), so'ng ish boshlanadi.
-  - 3-rejimda sahifa, forma va vazifalar ish boshida saytning o'zidan o'rganiladi (serverning B rejimi bilan bir xil razvedka, LLM — Ollama).
+  - Kodsiz rejimlarda (1, 2) asosiy havoladan tashqari shu saytning bir nechta kirish sahifasini vergul bilan yozish mumkin; vosita ulardan ham boshlab barcha havolalarni ko'rib chiqadi. Formada kodsiz rejimlar birinchi ko'rsatiladi.
+- «Tekshirish» tugmasi: kod skanerlanadi (3, 4) va admin paneliga kirib rollar o'qiladi (1, 4). Keyin rol variantlardan tanlanadi (FR-RL3), so'ng ish boshlanadi.
+  - 1-rejimda sahifa, forma va vazifalar ish boshida saytning o'zidan o'rganiladi (serverning B rejimi bilan bir xil razvedka, LLM — Ollama).
   - Admin login faqat test foydalanuvchilarni yaratish va o'chirish uchun (SEC-18). Ish tugagach — muvaffaqiyatli, xato yoki bekor qilingan bo'lsa ham — vosita yaratgan foydalanuvchilar va ular yaratgan obyektlar o'chiriladi. O'chmagani ish sahifasida ko'rsatiladi, «Tozalashni qayta urinish» tugmasi va `manage.py cleanup --run <id>` bor.
   - Admin panel manzili ixtiyoriy: bo'sh qolsa, vosita odatiy manzillarni (`/admin/`, `/dashboard`, `/panel` ...) sinaydi, so'ng admin sifatida saytga kirib uning havolalaridan panelni topadi. Pochta formada yo'q: dastur Mailpit'ni o'zi topadi, topilmasa pochtasiz ishlaydi; u faqat sayt ro'yxatdan o'tishda email tasdiqlashni so'rasa kerak.
   - Qo'llab-quvvatlanadigan admin panellar: Django admin (aniq qadamlar), «yangi foydalanuvchi» formasi va o'chirish tugmasi bor oddiy panel; boshqalarida Ollama agenti xuddi shu cheklovlar ichida ishlaydi.
@@ -371,7 +372,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 ## 5. Xavfsizlik talablari (SEC)
 
 - **SEC-1. Default-deny** — barcha komponentlarda.
-- **SEC-2. Admin yo'q.** Administrator va adminga o'xshash rollarning yo'llari va huquqlari hech qachon olinmaydi va ko'rsatilmaydi (lokal 2- va 3-rejimdagi test foydalanuvchi yaratish bundan mustasno, u ham faqat SEC-18 bo'yicha). Begona shaxslarning haqiqiy ma'lumotlari yo'riqnomaga kirmaydi: ular to'qima test ma'lumotlari bilan almashtiriladi (FR-E10).
+- **SEC-2. Admin yo'q.** Administrator va adminga o'xshash rollarning yo'llari va huquqlari hech qachon olinmaydi va ko'rsatilmaydi (lokal 1- va 4-rejimdagi test foydalanuvchi yaratish bundan mustasno, u ham faqat SEC-18 bo'yicha). Begona shaxslarning haqiqiy ma'lumotlari yo'riqnomaga kirmaydi: ular to'qima test ma'lumotlari bilan almashtiriladi (FR-E10).
 - **SEC-3. Skaner chegaralari.**
   - Fayllar faqat `SafeFS` orqali o'qiladi.
   - **O'qilmaydigan fayllar:** `.env*`, `*.pem`, `*.key`, `*.p12`, `*.sql`, `*.db`, `*.sqlite*`, `*dump*`, `docker-compose*.yml`, `secrets*`, `storage/`, `uploads/`, `logs/`, `node_modules/`, `.git/`, `venv/`, `.venv/`.
@@ -435,7 +436,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Login urinishlari cheklanadi (django-axes yoki rate limit).
   - `manage.py check --deploy` toza o'tishi kerak.
 
-- **SEC-18. Admin login (lokal 2- va 3-rejim).**
+- **SEC-18. Admin login (lokal 1- va 4-rejim).**
   - Faqat lokal dasturda; serverga berilmaydi. Parol Fernet bilan shifrlanadi.
   - Admin sessiyasi alohida brauzer kontekstida: capture, skrinshot va log'ga sahifa mazmuni yozilmaydi; admin sahifalari blueprint, capture va yo'riqnomaga kirmaydi.
   - Admin sessiyasining firewall'i (`ProvisionGuard`): o'qish (GET) mumkin; yozish faqat (1) admin paneliga kirish, (2) foydalanuvchiga o'xshash to'plamga yangi yozuv qo'shish, (3) vosita shu ishda yaratgan (model, id) juftligini o'zgartirish yoki o'chirish uchun. Ro'yxatdagi ommaviy amallar, sozlamalar, rollar, huquqlar, boshqalarning yozuvlari va tizimdan chiqish bloklanadi va logga yoziladi.
@@ -487,8 +488,8 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - B rejimi faqat sayt orqali ko'rinadigan va topiladigan funksiyalarni qamraydi. Rollar faqat berilgan akkauntlar va saytda ko'rinadigan belgilar orqali aniqlanadi.
 - Admin harakati talab qiladigan holatlar yamalgan javob yoki matn orqali ko'rsatiladi.
 - Server-rendered saytlar ham qo'llab-quvvatlanadi, chunki Tadqiqotchi DOM bilan ishlaydi.
-- Lokal 2- va 3-rejim: admin paneli Django admin yoki «yangi foydalanuvchi» formasi bor oddiy panel bo'lsa aniq ishlaydi; boshqa panellarda Ollama agenti ishlaydi va natija kafolatlanmagan. Captcha yoki ikki bosqichli kirish bo'lgan admin panelida vosita kira olmaydi.
-- Lokal 2- va 3-rejimda production sayt tanlansa ham test foydalanuvchilar haqiqiy saytda yaratiladi (ish oxirida o'chiriladi); staging tavsiya etiladi.
+- Lokal 1- va 4-rejim: admin paneli Django admin yoki «yangi foydalanuvchi» formasi bor oddiy panel bo'lsa aniq ishlaydi; boshqa panellarda Ollama agenti ishlaydi va natija kafolatlanmagan. Captcha yoki ikki bosqichli kirish bo'lgan admin panelida vosita kira olmaydi.
+- Lokal 1- va 4-rejimda production sayt tanlansa ham test foydalanuvchilar haqiqiy saytda yaratiladi (ish oxirida o'chiriladi); staging tavsiya etiladi.
 - Server B rejimida akkaunt berilmasa, vosita saytda o'zi ro'yxatdan o'tadi; bu faqat ro'yxatdan o'tgan har kim oladigan rol uchun to'g'ri. Xodim rollari uchun shu roldagi akkaunt berilishi kerak.
 - Mobil ilovalar va desktop dasturlar doiradan tashqari.
 

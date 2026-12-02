@@ -1,4 +1,4 @@
-"""Learning a site without its code, end to end (server mode B, local mode 3).
+"""Learning a site without its code, end to end (server mode B, local mode 1).
 
     guest crawl (+ sitemap, + routes from the site's JavaScript)
     -> sign-up/sign-in forms -> sign in as the target role (not in passive mode)

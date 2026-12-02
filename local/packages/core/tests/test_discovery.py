@@ -1,4 +1,4 @@
-"""Discovery pieces without a browser (server mode B, local mode 3): templates, JS
+"""Discovery pieces without a browser (server mode B, local mode 1): templates, JS
 routes, forms, API inference, blueprint building (default-deny) and the A+B merge."""
 
 from __future__ import annotations

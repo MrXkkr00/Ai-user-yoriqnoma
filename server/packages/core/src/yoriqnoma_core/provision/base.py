@@ -1,4 +1,4 @@
-"""Shared types of admin provisioning (local modes 2 and 3).
+"""Shared types of admin provisioning (local modes 1 and 4).
 
 The site owner gives an admin login. The tool uses it ONLY to create test users of the
 chosen role and to remove them (and what they created) when the job ends. The admin

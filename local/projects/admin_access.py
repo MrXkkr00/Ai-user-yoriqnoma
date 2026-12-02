@@ -1,11 +1,11 @@
-"""Admin login of a project (modes 2 and 3): check it, make test users, clean up after.
+"""Admin login of a project (modes 1 and 4): check it, make test users, clean up after.
 
 The admin password is decrypted only in memory, only here. The admin session never
 captures anything: the core ``Provisioner`` works in its own browser with its own
 firewall (create users; change or delete only what it created).
 
 * ``check_admin`` — sign in, read the roles of the "new user" form (admin-like ones
-  are excluded). Mode 3 gets a first blueprint from them (roles only); mode 2 records
+  are excluded). Mode 1 gets a first blueprint from them (roles only); mode 4 records
   which code role is which admin role.
 * ``provision`` / ``cleanup`` — used by ``runs.services.execute_run``.
 """
@@ -75,7 +75,7 @@ async def _roles(prov: Provisioner) -> list[RoleCandidate]:
 
 
 def roles_blueprint(project: Project, roles: list[RoleCandidate]) -> Blueprint:
-    """Mode 3 before discovery: only the roles (pages and flows come from the site later)."""
+    """Mode 1 before discovery: only the roles (pages and flows come from the site later)."""
     infos = [
         RoleInfo(
             id="guest",
@@ -124,7 +124,7 @@ def check_admin(project: Project, ledger_dir: Path) -> list[RoleCandidate]:
 
 
 def match_roles(code: Blueprint, admin: list[RoleCandidate]) -> dict[str, str]:
-    """Code role id -> admin role id (mode 2); a code role missing in the admin -> ''."""
+    """Code role id -> admin role id (mode 4); a code role missing in the admin -> ''."""
     from yoriqnoma_core.provision.base import role_id
 
     out: dict[str, str] = {}

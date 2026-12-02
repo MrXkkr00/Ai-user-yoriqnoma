@@ -77,12 +77,13 @@ faqat kerakli maydonlar chiqadi:
 
 | Rejim | Nima kiritasiz | Test akkauntlar |
 |---|---|---|
-| 1. Kod + sayt linki | kod papkasi yo'li, sayt manzili | o'zi ro'yxatdan o'tadi yoki siz berasiz |
-| 2. Kod + sayt linki + admin login | kod papkasi yo'li, sayt manzili, admin login va paroli | vosita admin panelida yaratadi |
-| 3. Sayt linki + admin login | sayt manzili, admin login va paroli (kod kerak emas) | vosita admin panelida yaratadi |
+| 1. Sayt linki + admin login | sayt manzili, admin login va paroli (kod kerak emas) | vosita admin panelida yaratadi |
+| 2. Sayt linki + bitta rolning login va paroli | sayt manzili, rol nomi, shu rol egasining login va paroli | siz bergan akkaunt (saytda hech narsa yaratilmaydi) |
+| 3. Kod + sayt linki | kod papkasi yo'li, sayt manzili | o'zi ro'yxatdan o'tadi yoki siz berasiz |
+| 4. Kod + sayt linki + admin login | kod papkasi yo'li, sayt manzili, admin login va paroli | vosita admin panelida yaratadi |
 
 «Tekshirish» kodni skanerlaydi va/yoki admin paneliga kirib rollarni o'qiydi. Keyin rolni tanlaysiz
-(administrator va adminga o'xshash rollar tanlanmaydi) va ishni boshlaysiz. 2- va 3-rejimda vosita
+(administrator va adminga o'xshash rollar tanlanmaydi) va ishni boshlaysiz. 1- va 4-rejimda vosita
 yaratgan test foydalanuvchilar va ular yaratgan narsalar ish oxirida (xato bo'lsa ham) o'chiriladi;
 qolgani ish sahifasida ko'rinadi («Tozalashni qayta urinish» yoki `manage.py cleanup --run <id>`).
 Admin login faqat shu ish uchun: admin sahifalari rasmga olinmaydi va yo'riqnomaga kirmaydi,

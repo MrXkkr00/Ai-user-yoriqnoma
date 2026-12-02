@@ -1,4 +1,4 @@
-"""Modes 2 and 3 on demo_shop (slow): test users through the admin, and nothing left.
+"""Modes 1 and 4 on demo_shop (slow): test users through the admin, and nothing left.
 
 demo_shop's admin (``/admin/users``) has a "new user" form and delete buttons, so the
 plain-form adapter is used. After every run the site's user list must be exactly what
@@ -52,7 +52,7 @@ def make_project(mode: str, url: str, var: Path) -> Project:
         mailbox_target=str(var / "mail") if mode == "code_admin" else "",  # optional
         admin_login=ADMIN[0],
         admin_password_enc=encrypt(ADMIN[1]),
-        admin_path="/admin" if mode == "code_admin" else "",  # mode 3: the tool finds it
+        admin_path="/admin" if mode == "code_admin" else "",  # mode 1: the tool finds it
     )
 
 
@@ -149,7 +149,7 @@ def _bp(project: Project) -> Any:
 def test_account_mode_learns_site_as_the_given_role(
     fresh_demo_shop: tuple[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Mode 4: link + the manager's own login; no admin, nothing created on the site."""
+    """Mode 2: link + the manager's own login; no admin, nothing created on the site."""
     from projects.forms import ProjectForm
 
     url, _ = fresh_demo_shop

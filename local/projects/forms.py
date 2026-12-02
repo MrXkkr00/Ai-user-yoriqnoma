@@ -150,10 +150,11 @@ class ProjectForm(_ProjectFormBase):
         if commit:
             project.save()
             if project.mode == "account":
-                self._save_account(project)
+                self.save_account(project)
         return project
 
-    def _save_account(self, project: Project) -> None:
+    def save_account(self, project: Project) -> None:
+        """Mode 2: the role owner's login, kept as the project's account A (after save)."""
         from projects.models import ProjectAccount
         from yoriqnoma_core.provision.base import role_id
 

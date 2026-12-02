@@ -30,7 +30,7 @@ class Project(models.Model):
     admin_path = models.CharField(max_length=200, blank=True)  # "/admin/"; empty: guessed
     # modes without code: more entry pages of the same site, comma-separated
     extra_urls = models.TextField(blank=True)
-    account_role = models.CharField(max_length=60, blank=True)  # mode 4: name of the role
+    account_role = models.CharField(max_length=60, blank=True)  # mode 2: name of the role
     # exact sign-in hosts of a single sign-on site ("auth.example.uz"); see core safety/sso.py
     sso_hosts = models.CharField(max_length=300, blank=True)
     check_state = models.CharField(max_length=10, choices=CHECK_STATES, blank=True)
@@ -56,8 +56,17 @@ class Project(models.Model):
         return self.mode in {"code_admin", "admin"}
 
     @property
+    def mode_number(self) -> int:
+        """1-4 in the order the form shows the modes (TZ FR-L13)."""
+        return [key for key, _ in self.MODES].index(self.mode) + 1
+
+    @property
+    def mode_title(self) -> str:
+        return f"{self.mode_number}-rejim: {self.get_mode_display()}"
+
+    @property
     def discovers_site(self) -> bool:
-        """Modes 3 and 4 have no code: pages and tasks are learned from the site itself."""
+        """Modes 1 and 2 have no code: pages and tasks are learned from the site itself."""
         return self.mode in {"admin", "account"}
 
     @property

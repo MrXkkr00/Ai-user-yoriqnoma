@@ -1,4 +1,4 @@
-"""manage.py cleanup --run <id>: remove what the test users left on the site (modes 2, 3).
+"""manage.py cleanup --run <id>: remove what the test users left on the site (modes 1, 4).
 
 The same as «Tozalashni qayta urinish» on the run page: the list comes from the run's
 provision.json, the admin login of the project is used, the result is printed.

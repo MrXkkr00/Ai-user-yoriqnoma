@@ -1,4 +1,4 @@
-"""Admin provisioning rules (local modes 2 and 3): what the admin session may touch."""
+"""Admin provisioning rules (local modes 1 and 4): what the admin session may touch."""
 
 from __future__ import annotations
 

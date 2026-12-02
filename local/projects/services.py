@@ -172,7 +172,7 @@ class RoleOption:
     flows: int
     self_signup: bool
     has_account: bool
-    admin_made: bool = False  # modes 2 and 3: a test user is made through the admin
+    admin_made: bool = False  # modes 1 and 4: a test user is made through the admin
 
     @property
     def selectable(self) -> bool:
@@ -247,7 +247,7 @@ def check_error_message(exc: Exception) -> str:
 
 
 def account_blueprint(project: Project) -> BlueprintVersion:
-    """Mode 4: the one role the owner gave an account for (pages come from the site later)."""
+    """Mode 2: the one role the owner gave an account for (pages come from the site later)."""
     from projects.admin_access import roles_blueprint
     from yoriqnoma_core.provision.base import classify_role
 
@@ -273,9 +273,9 @@ def account_blueprint(project: Project) -> BlueprintVersion:
 
 
 def check_project(project: Project) -> BlueprintVersion | None:
-    """«Tekshirish»: scan the code (modes 1, 2) and sign in to the admin (modes 2, 3).
+    """«Tekshirish»: scan the code (modes 3, 4) and sign in to the admin (modes 1, 4).
 
-    Mode 3 gets a first blueprint with the admin's roles only; the role is chosen next.
+    Mode 1 gets a first blueprint with the admin's roles only; the role is chosen next.
     Runs in a Huey worker (a browser is opened for the admin), never in a view.
     """
     from projects.admin_access import check_admin, roles_blueprint, store_admin_roles

@@ -1,7 +1,7 @@
 """Admin area: users, roles, refunds and site settings. Must never reach a manual.
 
 Creating and deleting users here is what the local app's admin provisioning uses
-(modes 2 and 3): it makes test users of a role and removes them with their data.
+(modes 1 and 4): it makes test users of a role and removes them with their data.
 """
 
 from __future__ import annotations

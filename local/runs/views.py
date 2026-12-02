@@ -173,7 +173,7 @@ def run_open_folder(request: HttpRequest, pk: int) -> HttpResponse:
 
 @require_POST
 def run_cleanup(request: HttpRequest, pk: int) -> HttpResponse:
-    """Repeat the removal of test users and their objects (modes 2 and 3)."""
+    """Repeat the removal of test users and their objects (modes 1 and 4)."""
     from runs.tasks import cleanup_run_task
 
     run = get_object_or_404(Run, pk=pk)

@@ -1,7 +1,7 @@
 """Runs: start, execute (explore -> write -> render), cancel, human input (FR-L4, FR-L7).
 
 Modes with an admin login (2: code + admin, 3: admin only): before exploring, test users
-of the needed roles are made through the admin panel; mode 3 then learns the pages and
+of the needed roles are made through the admin panel; mode 1 then learns the pages and
 tasks from the site itself (core discovery). Right after exploring — also when it fails
 or is cancelled — the test users and what they created are removed (``provision.json``
 keeps the list, «Tozalashni qayta urinish» repeats it).
@@ -52,7 +52,7 @@ from yoriqnoma_schemas import Blueprint, CaptureRun, load_json, save_json
 T = TypeVar("T")
 FORMATS = ("html", "pdf", "docx", "pptx", "tour", "gif")
 DEFAULT_FORMATS = ("html", "pdf", "docx", "pptx")
-# Sites without code (modes 3, 4): every link of the site is followed (two samples of each
+# Sites without code (modes 1, 2): every link of the site is followed (two samples of each
 # page template), and the agent then picks the tasks worth a manual.
 DISCOVERY_MAX_PAGES = 150
 DISCOVERY_AGENT_STEPS = 30
@@ -363,7 +363,7 @@ def explore_options(
     for role, aliases in (created or {}).items():  # test users made through the admin
         accounts.setdefault(role, {}).update(aliases)
     if project.mode == "account" and run.role:
-        # mode 4: the role name is only a title; the one given account is the run's account,
+        # mode 2: the role name is only a title; the one given account is the run's account,
         # whatever role id it was saved under (the name may have changed since the check)
         given = next((a for a in accounts.values() if a.get("A")), None)
         accounts = {run.role: given} if given else {}
@@ -418,7 +418,7 @@ def _finish(run: Run, status: str, error: str = "") -> None:
 
 
 def needed_roles(run: Run, bp: Blueprint) -> dict[str, tuple[str, str]]:
-    """Roles that get admin-made test users: the target role (A and B) and, in mode 2,
+    """Roles that get admin-made test users: the target role (A and B) and, in mode 4,
     the helper roles its tasks need (A). Roles the admin does not have are left to the
     owner's accounts or to sign-up."""
     project = run.project
@@ -436,7 +436,7 @@ def needed_roles(run: Run, bp: Blueprint) -> dict[str, tuple[str, str]]:
 
 
 def fetch_site_file(url: str) -> str | None:
-    """A JS file or source map of the studied site (mode 3 discovery)."""
+    """A JS file or source map of the studied site (mode 1 discovery)."""
     import httpx
 
     from yoriqnoma_core.safety.url_guard import UrlBlocked, check_url
@@ -497,7 +497,7 @@ def discover_blueprint(
     progress: DbProgressSink,
     cancel: DbCancelToken,
 ) -> Blueprint:
-    """Modes 3 and 4 at run time: the site studied with the run's account."""
+    """Modes 1 and 2 at run time: the site studied with the run's account."""
     role = roles_bp.role(run.role)
     label = role.label if role else run.role
     bp = _discover(
@@ -553,7 +553,7 @@ class _CheckProgress:
 
 
 def discover_at_check(project: Project, version: BlueprintVersion) -> BlueprintVersion:
-    """Mode 4 «Tekshirish»: sign in with the given account and study the site now, so the
+    """Mode 2 «Tekshirish»: sign in with the given account and study the site now, so the
     project page shows its pages and tasks; the run then uses this blueprint (no second crawl).
     Runs in a Huey worker, never in a view."""
     from projects.services import _new_version
@@ -595,7 +595,7 @@ def _check_dir(project: Project) -> Path:
 
 
 def combine_roles(roles_bp: Blueprint, found: list[Blueprint]) -> Blueprint:
-    """One blueprint from the per-role discoveries of «Tekshirish» (mode 3)."""
+    """One blueprint from the per-role discoveries of «Tekshirish» (mode 1)."""
     pages: dict[str, Any] = {}
     for bp in found:
         for page in bp.pages:
@@ -637,7 +637,7 @@ def combine_roles(roles_bp: Blueprint, found: list[Blueprint]) -> Blueprint:
 
 
 def discover_roles_at_check(project: Project, version: BlueprintVersion) -> BlueprintVersion:
-    """Mode 3 «Tekshirish»: for every role of the admin panel a test user is made, the site
+    """Mode 1 «Tekshirish»: for every role of the admin panel a test user is made, the site
     is studied with it, and the users are removed at once. The project page then shows the
     pages and tasks; a run reuses this blueprint (its own test users are made again)."""
     from projects.admin_access import ProvisionSession
@@ -796,7 +796,7 @@ def explore_with_test_users(
 ) -> CaptureRun:
     """Explore; in admin modes with test users made before and removed right after."""
     if run.project.mode == "account":
-        # mode 4: the owner's account of one role; nothing is created, nothing to clean up
+        # mode 2: the owner's account of one role; nothing is created, nothing to clean up
         if (run.blueprint.stats or {}).get("discovered_at_check") and bp.pages:
             log(run, "info", "«Tekshirish»da o'rganilgan sahifalar ishlatilmoqda", "explore")
         else:

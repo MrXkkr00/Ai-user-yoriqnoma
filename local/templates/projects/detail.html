@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <h1>{{ project.name }}</h1>
-    <p class="muted">{{ project.get_mode_display }} · {{ project.base_url }}{% if project.has_code and project.source_dir %} · <code>{{ project.source_dir }}</code>{% endif %}{% if project.uses_admin %} · admin: {{ project.admin_login }}{% endif %}{% if project.mode == "account" %} · rol: {{ project.account_role }}{% endif %}</p>
+    <p class="muted">{{ project.mode_title }} · {{ project.base_url }}{% if project.has_code and project.source_dir %} · <code>{{ project.source_dir }}</code>{% endif %}{% if project.uses_admin %} · admin: {{ project.admin_login }}{% endif %}{% if project.mode == "account" %} · rol: {{ project.account_role }}{% endif %}</p>
   </div>
   <div class="actions">
     <a class="button secondary" href="{% url 'project-edit' project.pk %}">Tahrirlash</a>

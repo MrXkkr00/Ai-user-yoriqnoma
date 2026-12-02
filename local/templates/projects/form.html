@@ -12,7 +12,7 @@
     <label>{{ form.mode.label }}</label>
     <div class="mode-cards">
       {% for choice in form.mode %}
-      <label class="option mode-card">{{ choice.tag }} <b>{{ choice.choice_label }}</b><br>
+      <label class="option mode-card">{{ choice.tag }} <b>{{ forloop.counter }}-rejim: {{ choice.choice_label }}</b><br>
         <span class="small muted">
           {% if choice.data.value == "code" %}Loyiha kodi kompyuteringizda. Xodim rollari (menejer, kuryer) uchun test akkauntlarni o'zingiz berasiz.
           {% elif choice.data.value == "code_admin" %}Kod + admin login: vosita admin panelida rol uchun test foydalanuvchilarni o'zi yaratadi va ish tugagach ularni va ular yaratgan narsalarni o'chiradi.

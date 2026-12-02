@@ -39,6 +39,8 @@ def project_new(request: HttpRequest) -> HttpResponse:
         project = form.save(commit=False)
         project.slug = unique_slug(project.name)
         project.save()
+        if project.mode == "account":  # the login typed in the form is the run's account
+            form.save_account(project)
         messages.success(request, "Loyiha yaratildi. Endi «Tekshirish» tugmasini bosing.")
         return redirect("project-detail", project.pk)
     return render(request, "projects/form.html", {"form": form, "project": None})
@@ -87,7 +89,7 @@ def project_detail(request: HttpRequest, pk: int) -> HttpResponse:
 def project_scan(request: HttpRequest, pk: int) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
     if project.uses_admin or project.mode == "account":
-        # a browser signs in (the admin, or mode 4's account and its pages): in the worker,
+        # a browser signs in (the admin, or mode 2's account and its pages): in the worker,
         # the page polls the result
         from runs.tasks import check_project_task
 
