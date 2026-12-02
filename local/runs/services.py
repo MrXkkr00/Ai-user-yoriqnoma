@@ -33,6 +33,7 @@ from projects.models import BlueprintVersion, Project
 from projects.services import accounts_for, effective_blueprint
 from runs.models import InputRequest, Run, RunEvent
 from settings_app.models import AppSettings
+from yoriqnoma_core.explorer.options import CancelToken, HumanInput, NeverCancel, ProgressSink
 from yoriqnoma_core.pipeline import (
     AccountCredentials,
     Cancelled,
@@ -43,7 +44,6 @@ from yoriqnoma_core.pipeline import (
     run_render,
     run_write,
 )
-from yoriqnoma_core.safety.sso import parse_hosts
 from yoriqnoma_core.writer.providers import OllamaProvider
 from yoriqnoma_core.writer.providers.base import ProviderError
 from yoriqnoma_local.keys import decrypt, encrypt, pseudonym_key
@@ -320,6 +320,33 @@ class DbHumanInput:
 # --- execution ------------------------------------------------------------------------
 
 
+MAILPIT_URL = "http://127.0.0.1:8025"
+
+
+def auto_mailbox(project: Project, target: str | None = None) -> tuple[str, str]:
+    """The test mailbox, chosen by the app (not asked in the form).
+
+    A folder or Mailpit set by a command (``--mailbox``) or an older project is kept;
+    otherwise a Mailpit running on this computer is used; if there is none, no mailbox:
+    confirmation mails are simply not read (only sites that confirm emails need one).
+    """
+    import os
+
+    import httpx
+
+    given = target or project.mailbox_target
+    if given:
+        kind = "mailpit" if given.startswith("http") or project.mailbox_kind == "mailpit" else "dir"
+        return kind, given
+    url = os.environ.get("YORIQNOMA_MAILPIT_URL", MAILPIT_URL).rstrip("/")
+    try:
+        if httpx.get(f"{url}/api/v1/info", timeout=1.0).status_code == 200:
+            return "mailpit", url
+    except httpx.HTTPError:
+        pass
+    return "dir", ""
+
+
 def explore_options(
     run: Run,
     mailbox_target: str | None = None,
@@ -335,20 +362,26 @@ def explore_options(
     }
     for role, aliases in (created or {}).items():  # test users made through the admin
         accounts.setdefault(role, {}).update(aliases)
+    if project.mode == "account" and run.role:
+        # mode 4: the role name is only a title; the one given account is the run's account,
+        # whatever role id it was saved under (the name may have changed since the check)
+        given = next((a for a in accounts.values() if a.get("A")), None)
+        accounts = {run.role: given} if given else {}
+    mailbox_kind, mailbox_dir = auto_mailbox(project, mailbox_target)
     return ExploreOptions(
         base_url=project.base_url,
         role=run.role,
         environment=project.environment,  # type: ignore[arg-type]
         accounts=accounts,
-        mailbox_kind="mailpit" if project.mailbox_kind == "mailpit" else "dir",
-        mailbox_target=mailbox_target or project.mailbox_target,
+        mailbox_kind=mailbox_kind,  # type: ignore[arg-type]
+        mailbox_target=mailbox_dir,
         allow_private=True,  # the local app may study a site on 127.0.0.1 (TZ SEC-10)
         headless=True,
         device_scale_factor=2.0,  # sharp images in the manual (2x)
         pseudonym_key=SecretBytes(pseudonym_key()),
         run_id=Path(run.run_dir).name,
         pseudonym_scope=previous_scope(run),
-        trusted_hosts=list(parse_hosts(project.sso_hosts)),
+        trusted_hosts=project.trusted_hosts,
     )
 
 
@@ -418,29 +451,28 @@ def fetch_site_file(url: str) -> str | None:
     return answer.text
 
 
-def discover_blueprint(
+def _discover(
     run: Run,
-    roles_bp: Blueprint,
-    created: dict[str, dict[str, AccountCredentials]],
-    human: DbHumanInput,
-    progress: DbProgressSink,
-    cancel: DbCancelToken,
+    role_label: str,
+    accounts: dict[str, AccountCredentials],
+    work_dir: Path,
+    human: HumanInput,
+    progress: ProgressSink,
+    cancel: CancelToken,
 ) -> Blueprint:
-    """Mode 3: pages, forms and tasks of the role, learned from the site itself."""
+    """Pages, forms and tasks of the run's role, learned from the site itself."""
     from yoriqnoma_core.discovery.kit import ScoutKit
     from yoriqnoma_core.discovery.run import DiscoveryFailed, DiscoveryInput, discover_site
     from yoriqnoma_schemas import Policy
 
-    role = roles_bp.role(run.role)
-    opts = explore_options(run, created=created)
-    kit = ScoutKit.create(opts, Path(run.run_dir), Policy(target_role=run.role))
-    given = created.get(run.role) or opts.accounts.get(run.role, {})  # test users or the owner's
+    opts = explore_options(run, created={run.role: accounts} if accounts else None)
+    kit = ScoutKit.create(opts, work_dir, Policy(target_role=run.role))
     inp = DiscoveryInput(
         base_url=run.project.base_url,
         role=run.role,
-        role_label=role.label if role else run.role,
+        role_label=role_label,
         project=run.project.name,
-        accounts=given,
+        accounts=accounts or opts.accounts.get(run.role, {}),
         start_urls=run.project.start_urls,
         allow_signup=False,
         fetch_text=fetch_site_file,
@@ -452,9 +484,25 @@ def discover_blueprint(
     )
     progress.stage("explore", 80)
     try:
-        bp = asyncio.run(discover_site(kit, inp, human, progress, cancel))
+        return asyncio.run(discover_site(kit, inp, human, progress, cancel))
     except DiscoveryFailed as exc:
         raise RunAborted(str(exc)) from exc
+
+
+def discover_blueprint(
+    run: Run,
+    roles_bp: Blueprint,
+    created: dict[str, dict[str, AccountCredentials]],
+    human: DbHumanInput,
+    progress: DbProgressSink,
+    cancel: DbCancelToken,
+) -> Blueprint:
+    """Modes 3 and 4 at run time: the site studied with the run's account."""
+    role = roles_bp.role(run.role)
+    label = role.label if role else run.role
+    bp = _discover(
+        run, label, created.get(run.role, {}), Path(run.run_dir), human, progress, cancel
+    )
     known = {r.id for r in bp.roles}
     kept = [r for r in roles_bp.roles if r.id not in known]  # roles read from the admin panel
     if kept:
@@ -462,6 +510,201 @@ def discover_blueprint(
     version = _discovered_version(run, bp)
     Run.objects.filter(pk=run.pk).update(blueprint=version)
     return bp
+
+
+class _CheckHuman:
+    """«Tekshirish» has no form for a code: the run asks for it instead."""
+
+    async def ask(self, kind: Literal["sms_code", "captcha", "confirm"], message: str) -> str:
+        raise RunAborted(
+            f"Sayt kirishda qo'shimcha ma'lumot so'radi ({message}). «Tekshirish» uni kirita "
+            "olmaydi: «Ishga tushirish»ni bosing, sayt shu ma'lumotni ish sahifasida so'raydi "
+            "va o'rganish o'sha yerda bajariladi."
+        )
+
+
+class _CheckProgress:
+    """Shows what the check is doing under «Tekshirish» (project.check_error while running)."""
+
+    def __init__(self, project_id: int, db: _DbThread) -> None:
+        self.project_id, self.db = project_id, db
+        self.done, self.last, self.at = 0, "", 0.0
+
+    def stage(self, name: str, total: int) -> None:
+        return None
+
+    def advance(self, n: int = 1) -> None:
+        self.done += n
+        self._flush()
+
+    def log(self, level: str, message: str) -> None:
+        self.last = message
+        self._flush()
+
+    def event(self, kind: str, payload: dict[str, object]) -> None:
+        return None
+
+    def _flush(self) -> None:
+        if time.monotonic() - self.at < 2:
+            return
+        self.at = time.monotonic()
+        text = f"{self.done} qadam bajarildi. {self.last}"[:500]
+        self.db(lambda: Project.objects.filter(pk=self.project_id).update(check_error=text))
+
+
+def discover_at_check(project: Project, version: BlueprintVersion) -> BlueprintVersion:
+    """Mode 4 «Tekshirish»: sign in with the given account and study the site now, so the
+    project page shows its pages and tasks; the run then uses this blueprint (no second crawl).
+    Runs in a Huey worker, never in a view."""
+    from projects.services import _new_version
+
+    roles_bp = load_json(version.path, Blueprint)
+    role_id = str((version.stats or {}).get("account_role") or "")
+    role = roles_bp.role(role_id)
+    work_dir = _check_dir(project)
+    probe = Run(project=project, role=role_id, run_dir=str(work_dir))  # never saved
+    db = _DbThread()
+    try:
+        bp = _discover(
+            probe,
+            role.label if role else role_id,
+            {},
+            work_dir,
+            _CheckHuman(),
+            _CheckProgress(project.pk, db),
+            NeverCancel(),
+        )
+    finally:
+        db.close()
+    stats = {
+        "account_role": role_id,
+        "flows": len(bp.flows),
+        "pages": sum(1 for p in bp.pages if p.kind == "page"),
+        "discovered_at_check": True,
+    }
+    return _new_version(project, bp, "discovered", stats=stats)
+
+
+def _check_dir(project: Project) -> Path:
+    from projects.services import project_dir
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = project_dir(project) / "checks" / f"{stamp}-{secrets.token_hex(3)}"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def combine_roles(roles_bp: Blueprint, found: list[Blueprint]) -> Blueprint:
+    """One blueprint from the per-role discoveries of «Tekshirish» (mode 3)."""
+    pages: dict[str, Any] = {}
+    for bp in found:
+        for page in bp.pages:
+            old = pages.get(page.path)
+            if old is None:
+                pages[page.path] = page
+            elif old.access != "guest" and page.access != "guest":
+                both = sorted(set(old.roles) | set(page.roles))
+                pages[page.path] = old.model_copy(update={"roles": both})
+            elif page.access == "guest":
+                pages[page.path] = page
+    excluded: dict[str, Any] = {}
+    for bp in found:
+        for page in bp.excluded:
+            if page.path not in pages:
+                excluded.setdefault(page.path, page)
+
+    def unique(items: list[Any], key: Callable[[Any], Any]) -> list[Any]:
+        seen: dict[Any, Any] = {}
+        for item in items:
+            seen.setdefault(key(item), item)
+        return list(seen.values())
+
+    roles = list(roles_bp.roles)
+    known = {r.id for r in roles}
+    roles += [r for bp in found for r in bp.roles if r.id not in known]
+    merged = found[0].model_copy(
+        update={
+            "roles": unique(roles, lambda r: r.id),
+            "pages": list(pages.values()),
+            "excluded": list(excluded.values()),
+            "flows": unique([f for bp in found for f in bp.flows], lambda f: f.id),
+            "forms": unique([f for bp in found for f in bp.forms], lambda f: f.id),
+            "entities": unique([e for bp in found for e in bp.entities], lambda e: e.name),
+            "nav": unique([n for bp in found for n in bp.nav], lambda n: tuple(sorted(n.items()))),
+        }
+    )
+    return Blueprint.model_validate(merged.model_dump())
+
+
+def discover_roles_at_check(project: Project, version: BlueprintVersion) -> BlueprintVersion:
+    """Mode 3 «Tekshirish»: for every role of the admin panel a test user is made, the site
+    is studied with it, and the users are removed at once. The project page then shows the
+    pages and tasks; a run reuses this blueprint (its own test users are made again)."""
+    from projects.admin_access import ProvisionSession
+    from projects.services import _new_version
+
+    roles_bp = load_json(version.path, Blueprint)
+    targets = [r for r in roles_bp.roles if r.kind == "role"]
+    if not targets:
+        return version
+    work_dir = _check_dir(project)
+    db = _DbThread()
+    progress = _CheckProgress(project.pk, db)
+    session = ProvisionSession(project, work_dir, work_dir.name, progress.log)
+    found: list[Blueprint] = []
+    notes: list[str] = []
+    left: list[str] = []
+    try:
+        for role in targets:
+            progress.log("info", f"«{role.label}»: test foydalanuvchi yaratilmoqda")
+            role_dir = work_dir / role.id
+            role_dir.mkdir(parents=True, exist_ok=True)
+            probe = Run(project=project, role=role.id, run_dir=str(role_dir))  # never saved
+            try:
+                created = asyncio.run(session.create({role.id: (role.label, "A")}))
+                progress.log("info", f"«{role.label}»: sayt o'rganilmoqda")
+                found.append(
+                    _discover(
+                        probe,
+                        role.label,
+                        created.get(role.id, {}),
+                        role_dir,
+                        _CheckHuman(),
+                        progress,
+                        NeverCancel(),
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001 - reported, the other roles go on
+                notes.append(f"«{role.label}»: {' '.join(str(exc).split())}"[:400])
+    finally:
+        own: dict[str, list[str]] = {}
+        for role in targets:
+            for entity, ids in own_objects_of(work_dir / role.id).items():
+                own.setdefault(entity, []).extend(ids)
+        try:
+            report = asyncio.run(session.cleanup(own))
+            left = [] if report.clean else [str(x) for x in report.left]
+        except Exception as exc:  # noqa: BLE001 - shown under «Tekshirish», never silent
+            left = [f"tozalash ishlamadi: {exc}"]
+        db.close()
+    if left:
+        raise RunAborted(
+            "Tekshiruvda yaratilgan test foydalanuvchilar to'liq o'chirilmadi, ularni admin "
+            "panelida qo'lda o'chiring: " + "; ".join(left)[:1500]
+        )
+    if not found:
+        raise RunAborted("Hech bir rol bilan sayt o'rganilmadi. " + " ".join(notes))
+    bp = combine_roles(roles_bp, found)
+    stats = dict(version.stats or {})
+    stats.update(
+        {
+            "flows": len(bp.flows),
+            "pages": sum(1 for p in bp.pages if p.kind == "page"),
+            "discovered_at_check": True,
+            "check_notes": notes,
+        }
+    )
+    return _new_version(project, bp, "discovered", stats=stats)
 
 
 def _discovered_version(run: Run, bp: Blueprint) -> BlueprintVersion:
@@ -554,8 +797,11 @@ def explore_with_test_users(
     """Explore; in admin modes with test users made before and removed right after."""
     if run.project.mode == "account":
         # mode 4: the owner's account of one role; nothing is created, nothing to clean up
-        log(run, "info", "Berilgan akkaunt bilan sayt o'rganilmoqda", "explore")
-        bp = discover_blueprint(run, bp, {}, human, progress, cancel)
+        if (run.blueprint.stats or {}).get("discovered_at_check") and bp.pages:
+            log(run, "info", "«Tekshirish»da o'rganilgan sahifalar ishlatilmoqda", "explore")
+        else:
+            log(run, "info", "Berilgan akkaunt bilan sayt o'rganilmoqda", "explore")
+            bp = discover_blueprint(run, bp, {}, human, progress, cancel)
         return asyncio.run(run_explore(bp, run_dir, explore_options(run), human, progress, cancel))
     if not run.project.uses_admin:
         return asyncio.run(run_explore(bp, run_dir, explore_options(run), human, progress, cancel))
@@ -570,17 +816,19 @@ def explore_with_test_users(
     )
     try:
         log(run, "info", "Admin orqali test foydalanuvchilar yaratilmoqda", "explore")
-        if run.project.environment == "production":
-            log(
-                run,
-                "warning",
-                "Ishchi (production) sayt: test foydalanuvchilar haqiqiy saytda yaratiladi va "
-                "ish oxirida o'chiriladi. Iloji bo'lsa staging nusxadan foydalaning.",
-                "explore",
-            )
+        log(
+            run,
+            "warning",
+            "Test foydalanuvchilar haqiqiy saytda yaratiladi va ish oxirida o'chiriladi.",
+            "explore",
+        )
         created = asyncio.run(session.create(needed_roles(run, bp)))
         if run.project.mode == "admin":
-            bp = discover_blueprint(run, bp, created, human, progress, cancel)
+            checked = (run.blueprint.stats or {}).get("discovered_at_check")
+            if checked and bp.flows_for_role(run.role):
+                log(run, "info", "«Tekshirish»da o'rganilgan sahifalar ishlatilmoqda", "explore")
+            else:
+                bp = discover_blueprint(run, bp, created, human, progress, cancel)
         opts = explore_options(run, created=created)
         return asyncio.run(run_explore(bp, run_dir, opts, human, progress, cancel))
     finally:

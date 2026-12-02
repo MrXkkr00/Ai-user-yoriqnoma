@@ -87,7 +87,6 @@ def test_pages_and_forms(client: Client, project: Project) -> None:
         {
             "name": "x",
             "base_url": "ftp://x",
-            "environment": "staging",
             "mailbox_kind": "dir",
             "language": "uz",
             "source_dir": "Z:/no/such/folder",

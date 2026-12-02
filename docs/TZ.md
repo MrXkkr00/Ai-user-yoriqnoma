@@ -270,9 +270,9 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - rejim (FR-L13): kod + link, kod + link + admin login, yoki link + admin login;
   - kod papkasining yo'li (1- va 2-rejimda majburiy, 3-rejimda yo'q);
   - admin login, paroli (Fernet bilan shifrlangan) va admin panel manzili (2- va 3-rejimda; manzil ixtiyoriy);
-  - base URL va muhit (staging yoki production);
+  - base URL (lokal dasturda muhit har doim production: xavfli amallar tasdiqlash oynasigacha boriladi, formada tanlov yo'q);
   - test akkauntlar — rol bo'yicha (FR-RL4);
-  - pochta adapteri (Mailpit URL yoki papka) — ixtiyoriy;
+  - pochta formada so'ralmaydi: dastur o'zi tanlaydi — kompyuterda Mailpit ishlayotgan bo'lsa (`127.0.0.1:8025`, `YORIQNOMA_MAILPIT_URL`) shuni oladi, bo'lmasa pochtasiz ishlaydi (tasdiqlash xatlari o'qilmaydi); `manage.py scan --mailbox` bilan berilgani ustun;
   - til.
 - **FR-L4. Rol va natija turini tanlash.** Har bir ishni boshlashda foydalanuvchi maqsadli rol(lar)ni variantlardan tanlaydi (FR-RL3) va uchta natija turidan birini tanlaydi:
   - **To'liq yo'riqnoma** — skan → blueprint ko'rib chiqish → tadqiqot → yozish (Ollama) → render (HTML, PDF, DOCX);
@@ -320,7 +320,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - «Tekshirish» tugmasi: kod skanerlanadi (1, 2) va admin paneliga kirib rollar o'qiladi (2, 3). Keyin rol variantlardan tanlanadi (FR-RL3), so'ng ish boshlanadi.
   - 3-rejimda sahifa, forma va vazifalar ish boshida saytning o'zidan o'rganiladi (serverning B rejimi bilan bir xil razvedka, LLM — Ollama).
   - Admin login faqat test foydalanuvchilarni yaratish va o'chirish uchun (SEC-18). Ish tugagach — muvaffaqiyatli, xato yoki bekor qilingan bo'lsa ham — vosita yaratgan foydalanuvchilar va ular yaratgan obyektlar o'chiriladi. O'chmagani ish sahifasida ko'rsatiladi, «Tozalashni qayta urinish» tugmasi va `manage.py cleanup --run <id>` bor.
-  - Admin panel manzili ixtiyoriy: bo'sh qolsa, vosita odatiy manzillarni (`/admin/`, `/dashboard`, `/panel` ...) sinaydi, so'ng admin sifatida saytga kirib uning havolalaridan panelni topadi. Pochta (papka yoki Mailpit) ham ixtiyoriy: u faqat sayt ro'yxatdan o'tishda email tasdiqlashni so'rasa kerak.
+  - Admin panel manzili ixtiyoriy: bo'sh qolsa, vosita odatiy manzillarni (`/admin/`, `/dashboard`, `/panel` ...) sinaydi, so'ng admin sifatida saytga kirib uning havolalaridan panelni topadi. Pochta formada yo'q: dastur Mailpit'ni o'zi topadi, topilmasa pochtasiz ishlaydi; u faqat sayt ro'yxatdan o'tishda email tasdiqlashni so'rasa kerak.
   - Qo'llab-quvvatlanadigan admin panellar: Django admin (aniq qadamlar), «yangi foydalanuvchi» formasi va o'chirish tugmasi bor oddiy panel; boshqalarida Ollama agenti xuddi shu cheklovlar ichida ishlaydi.
 
 - **FR-L12. `eval` — modellarni solishtirish.** Oltin to'plamda ikki modelni solishtiradi:

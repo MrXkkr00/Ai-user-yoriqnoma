@@ -34,7 +34,7 @@ TABS = [
 
 @require_http_methods(["GET", "POST"])
 def project_new(request: HttpRequest) -> HttpResponse:
-    form = ProjectForm(request.POST or None)
+    form = ProjectForm(request.POST or None, initial={"mode": "account"})  # 2nd card first
     if request.method == "POST" and form.is_valid():
         project = form.save(commit=False)
         project.slug = unique_slug(project.name)
@@ -86,20 +86,9 @@ def project_detail(request: HttpRequest, pk: int) -> HttpResponse:
 @require_POST
 def project_scan(request: HttpRequest, pk: int) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
-    if project.mode == "account":  # no browser needed: one role, named by the owner
-        from projects.services import account_blueprint
-
-        try:
-            account_blueprint(project)
-        except (BlueprintError, ValueError) as exc:
-            messages.error(request, f"Tekshirib bo'lmadi: {exc}")
-        else:
-            messages.success(
-                request, "Rol tayyor. «Ishga tushirish»da tanlang: sayt ish davomida o'rganiladi."
-            )
-        return redirect("project-detail", pk)
-    if project.uses_admin:
-        # the admin is checked in a browser: in the worker, the page polls the result
+    if project.uses_admin or project.mode == "account":
+        # a browser signs in (the admin, or mode 4's account and its pages): in the worker,
+        # the page polls the result
         from runs.tasks import check_project_task
 
         Project.objects.filter(pk=pk).update(check_state="running", check_error="")

@@ -360,3 +360,20 @@ def test_output_name_says_whom_the_manual_is_for(tmp_path: Path) -> None:
     build(run, {"docx"})
     second = sorted(p.name for p in (run / "dist").glob("*.docx"))
     assert len(first) == len(second) == 1 and second[0].startswith("Kuryer uchun ")
+
+
+def test_pptx_site_paths_are_links() -> None:
+    from yoriqnoma_core.render.pptx import link_parts
+
+    text = "1. Saytda /#/problem/m1-l12/p3 sahifasini oching."
+    parts = link_parts(text, "https://example.uz/")
+    full = "https://example.uz/#/problem/m1-l12/p3"
+    assert "".join(piece for piece, _ in parts) == f"1. Saytda {full} sahifasini oching."
+    assert [(piece, url) for piece, url in parts if url] == [(full, full)]
+    # a path at the end of a sentence leaves the full stop out of the link
+    assert [u for _, u in link_parts("Oching: /app/orders.", "http://h.uz") if u] == [
+        "http://h.uz/app/orders"
+    ]
+    # no site, no links; «a/b» or «Ism/familiya» in a word is not a path
+    assert link_parts(text, None) == [(text, None)]
+    assert all(u is None for _, u in link_parts("Ism/familiya va 1/2", "http://h.uz"))

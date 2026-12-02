@@ -111,9 +111,19 @@ def test_admin_modes_run_and_leave_nothing(
     assert project.check_state == "done"
     assert cards["manager"].selectable and cards["manager"].admin_made
     assert "admin" not in cards or not cards["admin"].selectable
+    if mode == "admin":  # «Tekshirish» studied the site with each role and cleaned up
+        checked = project.current_blueprint()
+        assert checked is not None and checked.stats["discovered_at_check"]
+        assert checked.stats["pages"] > 0 and checked.stats["flows"] > 0
+        pages = {p.path: p.roles for p in _bp(project).pages}
+        assert "manager" in pages.get("/staff/orders", [])
+        assert "courier" in pages.get("/courier", [])
+        assert {(u["email"], u["role"]) for u in site_users(url)} == before
 
     run = start_run(project, "bundle", "manager")  # Huey immediate in tests
     run.refresh_from_db()
+    if mode == "admin":
+        assert run.events.filter(message__contains="«Tekshirish»da o'rganilgan").exists()
 
     assert run.status == "done", run.error
     assert run.stats["cleanup"]["clean"], run.stats["cleanup"]
@@ -150,7 +160,6 @@ def test_account_mode_learns_site_as_the_given_role(
             "name": "Demo menejer",
             "mode": "account",
             "base_url": url.rstrip("/"),
-            "environment": "staging",
             "language": "uz",
             "account_role": "Manager",
             "account_login": MANAGER[0],
@@ -159,10 +168,14 @@ def test_account_mode_learns_site_as_the_given_role(
     )
     assert form.is_valid(), form.errors
     project = form.save()
-    check_project(project)
+    check_project(project)  # signs in and studies the site now (pages are counted)
+    checked = project.current_blueprint()
+    assert checked is not None and checked.stats["discovered_at_check"]
+    assert checked.stats["pages"] > 0 and checked.stats["flows"] > 0
 
     run = start_run(project, "bundle", "manager")
     run.refresh_from_db()
+    assert run.events.filter(message__contains="«Tekshirish»da o'rganilgan").exists()
 
     assert run.status == "done", run.error
     assert run.blueprint.source == "discovered"

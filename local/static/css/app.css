@@ -233,6 +233,29 @@ code {
 .project-card:hover { text-decoration: none; transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--border-strong); }
 .project-card h3 { font-size: 1.05rem; }
 .project-card p { overflow-wrap: anywhere; }
+.project-card { position: relative; }
+.project-card h3 { padding-right: 2rem; }
+.card-link { position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
+.card-menu { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 2; }
+.card-menu summary {
+  list-style: none; cursor: pointer; width: 2rem; height: 2rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem; line-height: 1; color: var(--fg);
+}
+.card-menu summary::-webkit-details-marker { display: none; }
+.card-menu summary:hover, .card-menu[open] summary { background: var(--border); }
+.card-menu-list {
+  position: absolute; right: 0; top: 2.2rem; min-width: 9rem; padding: 0.3rem;
+  background: var(--card, var(--bg)); border: 1px solid var(--border-strong);
+  border-radius: 10px; box-shadow: var(--shadow-lg);
+}
+.card-menu-list form { margin: 0; }
+.card-menu-list a, .card-menu-list button {
+  display: block; width: 100%; text-align: left; padding: 0.5rem 0.7rem; border: 0;
+  background: none; border-radius: 6px; color: var(--fg); font: inherit; cursor: pointer;
+}
+.card-menu-list a:hover, .card-menu-list button:hover { background: var(--border); text-decoration: none; }
+.card-menu-list .danger-link { color: #f87171; }
 
 .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }

@@ -4,7 +4,8 @@ from django.db import models
 
 
 class Project(models.Model):
-    ENVIRONMENTS = [("staging", "Staging (sinov)"), ("production", "Production (ishchi sayt)")]
+    # always the live site: dangerous actions stop at the confirmation dialog (TZ SEC-5)
+    ENVIRONMENTS = [("production", "Production (ishchi sayt)")]
     MAILBOXES = [("dir", "Papka (.eml fayllar)"), ("mailpit", "Mailpit")]
     # What the user has (chosen when the project is made):
     MODES = [
@@ -36,7 +37,9 @@ class Project(models.Model):
     check_error = models.TextField(blank=True)
     source_dir = models.CharField(max_length=500, blank=True)
     base_url = models.URLField()
-    environment = models.CharField(max_length=20, choices=ENVIRONMENTS, default="staging")
+    environment = models.CharField(
+        max_length=20, choices=ENVIRONMENTS, default="production", editable=False
+    )
     mailbox_kind = models.CharField(max_length=20, choices=MAILBOXES, default="dir")
     mailbox_target = models.CharField(max_length=500, blank=True)
     language = models.CharField(max_length=8, default="uz")
@@ -60,6 +63,21 @@ class Project(models.Model):
     @property
     def start_urls(self) -> list[str]:
         return [u.strip() for u in self.extra_urls.replace("\n", ",").split(",") if u.strip()]
+
+    @property
+    def trusted_hosts(self) -> list[str]:
+        """Sign-in hosts: the named SSO domains plus other domains the owner gave as entry pages."""
+        from urllib.parse import urlsplit
+
+        from yoriqnoma_core.safety.sso import parse_hosts
+
+        hosts = list(parse_hosts(self.sso_hosts))
+        own = urlsplit(self.base_url).hostname
+        for url in self.start_urls:
+            host = (urlsplit(url).hostname or "").lower()
+            if host and host != (own or "").lower() and host not in hosts:
+                hosts.append(host)
+        return hosts
 
     @property
     def has_code(self) -> bool:

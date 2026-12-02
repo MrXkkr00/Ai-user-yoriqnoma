@@ -377,7 +377,9 @@ def build(run_dir: Path, formats: set[str] | None = None) -> RenderResult:
     if "pptx" in wanted:
         from yoriqnoma_core.render.pptx import build_pptx
 
-        result.files["pptx"] = build_pptx(manual, ctx, out_dir / f"{name}.pptx")
+        result.files["pptx"] = build_pptx(
+            manual, ctx, out_dir / f"{name}.pptx", str(capture.base_url)
+        )
     if "tour" in wanted:
         from yoriqnoma_core.render.tour import build_tours
 

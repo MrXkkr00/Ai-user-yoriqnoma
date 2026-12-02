@@ -17,7 +17,6 @@ def test_admin_mode_needs_only_link_and_admin_login() -> None:
             "name": "Sayt",
             "mode": "admin",
             "base_url": "https://staging.shop.example.uz",
-            "environment": "staging",
             "language": "uz",
             "admin_login": "admin@shop.example.uz",
             "admin_password": "Admin-parol-1",
@@ -35,7 +34,6 @@ def test_code_mode_needs_a_folder_and_admin_mode_a_password() -> None:
             "name": "x",
             "mode": "code",
             "base_url": "http://127.0.0.1:8800",
-            "environment": "staging",
             "language": "uz",
         }
     )
@@ -45,7 +43,6 @@ def test_code_mode_needs_a_folder_and_admin_mode_a_password() -> None:
             "name": "x",
             "mode": "admin",
             "base_url": "http://127.0.0.1:8800",
-            "environment": "staging",
             "language": "uz",
             "admin_login": "a",
         }
@@ -97,7 +94,6 @@ def _account_form(**extra: str) -> dict[str, str]:
         "name": "Menejer yo'riqnomasi",
         "mode": "account",
         "base_url": "https://shop.example.uz",
-        "environment": "staging",
         "language": "uz",
         "account_role": "Sotuv menejeri",
         "account_login": "menejer@shop.example.uz",
@@ -107,8 +103,14 @@ def _account_form(**extra: str) -> dict[str, str]:
     return data
 
 
-def test_account_mode_saves_one_encrypted_account_and_one_role(client: Any) -> None:
+def test_account_mode_saves_one_encrypted_account_and_one_role(
+    client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import runs.services
     from projects.models import Project
+
+    # the real check signs in to the site; here only the saved role and account matter
+    monkeypatch.setattr(runs.services, "discover_at_check", lambda project, version: version)
     from projects.services import accounts_for, role_options
     from runs.services import RunError, start_run
 
@@ -137,9 +139,20 @@ def test_account_mode_saves_one_encrypted_account_and_one_role(client: Any) -> N
     assert accounts_for(project) == {"kuryer": {"A": ("menejer@shop.example.uz", "Parol-12345")}}
 
 
-def test_account_mode_rejects_admin_like_roles_and_missing_fields() -> None:
+def test_account_mode_uses_the_given_account_whatever_the_role_name() -> None:
+    from runs.models import Run
+    from runs.services import explore_options
+
+    project = ProjectForm(_account_form(account_role="User")).save()
+    run = Run(project=project, role="foydalanuvchi", run_dir="var/runs/x/20261112-000000-aaaaaa")
+    accounts = explore_options(run).accounts
+    assert list(accounts) == ["foydalanuvchi"]
+    assert accounts["foydalanuvchi"]["A"].login == "menejer@shop.example.uz"
+
+
+def test_account_mode_role_name_is_only_a_title_and_fields_are_required() -> None:
     admin_like = ProjectForm(_account_form(account_role="Administrator"))
-    assert not admin_like.is_valid() and "account_role" in admin_like.errors
+    assert admin_like.is_valid(), admin_like.errors  # only a title; the account decides
     empty = ProjectForm(_account_form(account_login="", account_password=""))
     assert not empty.is_valid()
     assert {"account_login", "account_password"} <= set(empty.errors)
@@ -154,18 +167,45 @@ def test_no_code_modes_take_several_links_of_the_same_site() -> None:
     assert form.is_valid(), form.errors
     project = form.save()
     assert project.start_urls == ["https://shop.example.uz/catalog", "https://shop.example.uz/help"]
-    other = ProjectForm(_account_form(extra_urls="https://boshqa.example.uz/x"))
-    assert not other.is_valid() and "extra_urls" in other.errors
+    # a sign-in on another domain is allowed; that host becomes a trusted sign-in host
+    other = ProjectForm(
+        _account_form(name="o2", extra_urls="https://auth.example.uz/login, shop.example.uz/help")
+    )
+    assert other.is_valid(), other.errors
+    assert other.save(commit=False).trusted_hosts == ["auth.example.uz"]
+    bad = ProjectForm(_account_form(name="o3", extra_urls="https://nothost/x"))
+    assert not bad.is_valid() and "extra_urls" in bad.errors
     code = ProjectForm(
         {
             "name": "k",
             "mode": "code",
             "source_dir": ".",
             "base_url": "https://shop.example.uz",
-            "environment": "staging",
             "language": "uz",
             "extra_urls": "https://shop.example.uz/a",
         }
     )
     assert code.is_valid(), code.errors
     assert code.save(commit=False).extra_urls == ""  # only the no-code modes use it
+
+
+def test_form_has_no_mailbox_fields_and_the_app_picks_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from projects.models import Project
+    from runs.services import auto_mailbox
+
+    assert "mailbox_kind" not in ProjectForm().fields
+    assert "mailbox_target" not in ProjectForm().fields
+    project = Project(name="p", base_url="https://shop.example.uz")
+
+    def down(*a: Any, **k: Any) -> Any:
+        raise httpx.ConnectError("no mailpit")
+
+    monkeypatch.setattr(httpx, "get", down)
+    assert auto_mailbox(project) == ("dir", "")  # nothing found: no mailbox
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200))
+    assert auto_mailbox(project) == ("mailpit", "http://127.0.0.1:8025")
+    assert auto_mailbox(project, "D:/pochta") == ("dir", "D:/pochta")  # --mailbox wins

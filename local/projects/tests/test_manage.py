@@ -21,7 +21,6 @@ pytestmark = pytest.mark.django_db
 BASE_DATA = {
     "mode": "admin",
     "base_url": "https://app.example.uz/home?version=1",
-    "environment": "staging",
     "language": "uz",
     "admin_login": "admin",
     "admin_password": "Parol-12345",

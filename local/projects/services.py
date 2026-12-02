@@ -229,9 +229,13 @@ def check_error_message(exc: Exception) -> str:
     """What the user reads under «Tekshirish»: the reason in words, not a class name."""
     from playwright.async_api import TimeoutError as PlaywrightTimeout
 
+    from yoriqnoma_core.pipeline import RunAborted
     from yoriqnoma_core.provision.base import ProvisionError
+    from yoriqnoma_core.writer.providers.base import ProviderError
 
     text = " ".join(str(exc).split())
+    if isinstance(exc, (RunAborted, ProviderError, BlueprintError)):
+        return text[:2000]
     if isinstance(exc, ProvisionError):
         return f"{text}\n{ADMIN_HINT}"[:2000]
     if isinstance(exc, PlaywrightTimeout):
@@ -250,9 +254,11 @@ def account_blueprint(project: Project) -> BlueprintVersion:
     name = project.account_role.strip()
     if not name:
         raise BlueprintError("Rol nomi berilmagan: loyihani tahrirlab, rol nomini yozing")
+    # the name is only a title (the given account decides); an admin-like account is stopped
+    # later by the privilege check
     candidate = classify_role(name, name, "loyiha formasi", "role")
-    if candidate.kind != "role":
-        raise BlueprintError("Adminga o'xshash rol uchun yo'riqnoma yozilmaydi")
+    candidate.kind = "role"
+    candidate.reason = "loyiha formasida berilgan nom"
     bp = roles_blueprint(project, [candidate])
     bp.generator = "yoriqnoma-local account"
     for info in bp.roles:
@@ -277,7 +283,9 @@ def check_project(project: Project) -> BlueprintVersion | None:
     Project.objects.filter(pk=project.pk).update(check_state="running", check_error="")
     try:
         if project.mode == "account":
-            made = account_blueprint(project)
+            from runs.services import discover_at_check
+
+            made = discover_at_check(project, account_blueprint(project))
             Project.objects.filter(pk=project.pk).update(check_state="done", check_error="")
             return made
         version = scan_project(project) if project.has_code else None
@@ -292,6 +300,9 @@ def check_project(project: Project) -> BlueprintVersion | None:
                     "admin",
                     stats={"admin_roles": {r.id: r.id for r in roles if r.kind == "role"}},
                 )
+                from runs.services import discover_roles_at_check
+
+                version = discover_roles_at_check(project, version)
     except Exception as exc:  # noqa: BLE001 - shown on the project page, never silent
         Project.objects.filter(pk=project.pk).update(
             check_state="failed", check_error=check_error_message(exc)

@@ -25,9 +25,6 @@ class ProjectForm(_ProjectFormBase):
             "base_url",
             "extra_urls",
             "sso_hosts",
-            "environment",
-            "mailbox_kind",
-            "mailbox_target",
             "language",
         ]
         labels = {
@@ -37,9 +34,6 @@ class ProjectForm(_ProjectFormBase):
             "base_url": "Sayt manzili (base URL)",
             "extra_urls": "Qo'shimcha sayt havolalari (ixtiyoriy)",
             "sso_hosts": "Kirish (SSO) domeni (ixtiyoriy)",
-            "environment": "Muhit",
-            "mailbox_kind": "Pochta (ixtiyoriy)",
-            "mailbox_target": "Pochta papkasi yoki Mailpit manzili (ixtiyoriy)",
             "language": "Til",
         }
         help_texts = {
@@ -48,14 +42,12 @@ class ProjectForm(_ProjectFormBase):
             "undan oladi.",
             "extra_urls": "Kodsiz rejimlarda: saytning boshqa kirish sahifalari, vergul bilan. "
             "Masalan: https://sayt.uz/catalog, https://sayt.uz/help. Vosita ulardan ham "
-            "boshlab havolalarni ko'rib chiqadi. Faqat shu sayt (xuddi shu domen) bo'lishi kerak.",
+            "boshlab havolalarni ko'rib chiqadi. Kirish boshqa saytda bo'lsa (masalan, "
+            "https://auth.sayt.uz/login), uning havolasini ham yozing: o'sha domen kirish uchun "
+            "ishonchli deb olinadi (faqat kirish so'rovlari ruxsat etiladi).",
             "sso_hosts": "Sayt kirish uchun boshqa domenga o'tsa (masalan, auth.sayt.uz), "
             "o'sha domenni yozing; bir nechta bo'lsa, vergul bilan. Faqat shu domenlarga "
             "kirish so'rovlari ruxsat etiladi va parol faqat sayt hamda shu domenlarga yuboriladi.",
-            "mailbox_target": "Faqat sayt ro'yxatdan o'tishda email tasdiqlashni so'rasa "
-            "kerak; bo'sh qolsa, tasdiqlash xatlari o'qilmaydi. "
-            "Papka: sayt xatlarni .eml qilib yozadigan joy. Mailpit: "
-            "http://127.0.0.1:8025",
         }
 
     # an address typed without "http(s)://" is read as https (the Django 6.0 default)
@@ -84,7 +76,9 @@ class ProjectForm(_ProjectFormBase):
         label="Rol nomi",
         required=False,
         max_length=60,
-        help_text="Yo'riqnoma shu rol uchun yoziladi, masalan: Menejer, Sotuvchi, Mijoz.",
+        help_text="Faqat yo'riqnomada ko'rinadigan nom, masalan: Menejer, Sotuvchi, Mijoz, User. "
+        "Saytda bunday rol bo'lishi shart emas: yo'riqnoma pastdagi login bilan "
+        "kirgan foydalanuvchi uchun yoziladi.",
     )
     account_login = forms.CharField(
         label="Shu rol egasining logini", required=False, max_length=200
@@ -101,8 +95,6 @@ class ProjectForm(_ProjectFormBase):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.fields["mode"].widget = forms.RadioSelect(choices=Project.MODES)
-        self.fields["mailbox_kind"].required = False
-        self.fields["mailbox_target"].required = False
         if self.instance.pk:
             self.fields["admin_login"].initial = self.instance.admin_login
             self.fields["admin_path"].initial = self.instance.admin_path
@@ -114,8 +106,6 @@ class ProjectForm(_ProjectFormBase):
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
         mode = data.get("mode", "code")
-        if not data.get("mailbox_kind"):
-            data["mailbox_kind"] = "dir"
         if mode in {"code", "code_admin"} and not data.get("source_dir"):
             self.add_error("source_dir", "Bu rejimda kod papkasi kerak")
         if mode in {"code_admin", "admin"}:
@@ -129,16 +119,10 @@ class ProjectForm(_ProjectFormBase):
         return data
 
     def _clean_account(self, data: dict[str, Any]) -> None:
-        from yoriqnoma_core.provision.base import classify_role
-
-        name = str(data.get("account_role") or "").strip()
-        if not name:
-            self.add_error("account_role", "Bu rejimda rol nomi kerak")
-        elif classify_role(name, name, "forma", "role").kind != "role":
-            self.add_error(
-                "account_role",
-                "Administrator va adminga o'xshash rollar uchun yo'riqnoma yozilmaydi",
-            )
+        # the role name is only a title: the account that signs in decides whose manual it is
+        # (an admin-like account is still stopped by the privilege check, SEC-6)
+        if not str(data.get("account_role") or "").strip():
+            self.add_error("account_role", "Bu rejimda nom kerak")
         if not data.get("account_login"):
             self.add_error("account_login", "Bu rejimda rol egasining logini kerak")
         has_old = bool(self.instance.pk and self.instance.accounts.filter(alias="A").exists())
@@ -205,10 +189,8 @@ class ProjectForm(_ProjectFormBase):
             parts = urlsplit(item)
             if parts.scheme not in {"http", "https"} or not parts.netloc:
                 raise forms.ValidationError(f"Havola noto'g'ri: {item}")
-            if base and (parts.scheme, parts.netloc) != tuple(urlsplit(base)[:2]):
-                raise forms.ValidationError(
-                    f"{item}: boshqa sayt. Faqat «{urlsplit(base).netloc}» havolalari mumkin"
-                )
+            if not parts.hostname or "." not in parts.hostname and parts.hostname != "localhost":
+                raise forms.ValidationError(f"Havola noto'g'ri: {item}")
             if item not in seen:
                 seen.append(item)
         return ", ".join(seen)

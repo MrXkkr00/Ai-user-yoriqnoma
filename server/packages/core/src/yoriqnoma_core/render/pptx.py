@@ -12,18 +12,24 @@ coverage, failed checks) are not on the slides: the coverage report has them.
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
 from yoriqnoma_schemas import Manual
+
+# a site path in a step («Saytda /#/problem/m1 sahifasini oching.»), shown as a link
+SITE_PATH = re.compile(r"(?:(?<=\s)|^)/[^\s«»]*")
 
 
 def _rgb(hex_code: str) -> RGBColor:
@@ -363,7 +369,13 @@ def _chunks(
 
 
 def _function(
-    prs: Any, article: dict[str, Any], section: str, index: int, number: int, total: int
+    prs: Any,
+    article: dict[str, Any],
+    section: str,
+    index: int,
+    number: int,
+    total: int,
+    base_url: str | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _box(slide, 0, 0, WIDTH, Inches(0.95), NAVY)
@@ -418,8 +430,16 @@ def _function(
         parts.append((f"Eslatma: {_short(note, 200)}", 0.85, False, True, MUTED))
     inner_w = panel_w / 914400 - 0.5
     inner_h = height / 914400 - 0.45
+    # a site path in a step or the purpose is written out in full and is a link to it
+    shown = [
+        (link_parts(text, base_url if color is TEXT else None), k, bold, italic, color)
+        for text, k, bold, italic, color in parts
+    ]
     size = fit_size(
-        lambda s: [(text, s * k) for text, k, _, _, _ in parts], inner_w, inner_h, largest=22
+        lambda s: [("".join(p for p, _ in pieces), s * k) for pieces, k, _, _, _ in shown],
+        inner_w,
+        inner_h,
+        largest=22,
     )
     box = slide.shapes.add_textbox(
         panel_x + Inches(0.15), top + Inches(0.15), panel_w - Inches(0.3), height - Inches(0.3)
@@ -427,14 +447,55 @@ def _function(
     frame = box.text_frame
     frame.word_wrap = True
     frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-    for i, (text, k, bold, italic, color) in enumerate(parts):
+    for i, (pieces, k, bold, italic, color) in enumerate(shown):
         paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
         paragraph.space_after = Pt(size * k * SPACE_AFTER)
-        run = paragraph.add_run()
-        run.text = text
-        run.font.size, run.font.name = Pt(size * k), "Calibri"
-        run.font.bold, run.font.italic, run.font.color.rgb = bold, italic, color
+        for piece, url in pieces:
+            run = paragraph.add_run()
+            run.text = piece
+            run.font.size, run.font.name = Pt(size * k), "Calibri"
+            run.font.bold, run.font.italic = bold, italic
+            run.font.color.rgb = color
+            if url:
+                run.hyperlink.address = url
+                run.font.underline = True
+                _text_coloured_link(run)
     _footer(slide, section, number, total)
+
+
+def _text_coloured_link(run: Any) -> None:
+    """The link keeps the text's own colour (black), not the theme's blue link colour."""
+    click = run._r.find(qn("a:rPr")).find(qn("a:hlinkClick"))
+    ext_list = click.makeelement(qn("a:extLst"), {})
+    ext = ext_list.makeelement(qn("a:ext"), {"uri": "{A12FA001-AC4F-418D-AE19-62706E023703}"})
+    colour = ext.makeelement(
+        "{http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor}hlinkClr",
+        {"val": "tx"},
+    )
+    ext.append(colour)
+    ext_list.append(ext)
+    click.append(ext_list)
+
+
+def link_parts(text: str, base_url: str | None) -> list[tuple[str, str | None]]:
+    """``text`` cut into (piece, url) parts: a site path becomes its full address, a link."""
+    if not base_url:
+        return [(text, None)]
+    parts: list[tuple[str, str | None]] = []
+    at = 0
+    for match in SITE_PATH.finditer(text):
+        path = match.group().rstrip(".,;:!?)")
+        if len(path) < 2:
+            continue
+        start = match.start()
+        if start > at:
+            parts.append((text[at:start], None))
+        url = urljoin(base_url, path)
+        parts.append((url, url))
+        at = start + len(path)
+    if at < len(text):
+        parts.append((text[at:], None))
+    return parts
 
 
 def plan_slides(ctx: dict[str, Any]) -> list[tuple[Any, ...]]:
@@ -469,8 +530,9 @@ def plan_slides(ctx: dict[str, Any]) -> list[tuple[Any, ...]]:
     return plan
 
 
-def build_pptx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
-    """``out`` (.pptx) from the render context (the same sections as the HTML)."""
+def build_pptx(manual: Manual, ctx: dict[str, Any], out: Path, base_url: str | None = None) -> Path:
+    """``out`` (.pptx) from the render context (the same sections as the HTML); with
+    ``base_url`` the site paths in the steps are links to those pages."""
     plan = plan_slides(ctx)
     total = 1 + len(plan)
     prs = Presentation()
@@ -484,7 +546,7 @@ def build_pptx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
             _section(prs, item[1], item[2], item[3], number, total)
         elif kind == "function":
             index += 1
-            _function(prs, item[1], item[2], index, number, total)
+            _function(prs, item[1], item[2], index, number, total, base_url)
         elif kind == "reference":
             _reference(prs, item[1], item[2], number, total)
         else:
