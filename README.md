@@ -1,133 +1,175 @@
 # AI_user_yoriqnoma
 
-Sayt yoki veb-tizimni o'rganib, **administratordan boshqa har bir foydalanuvchi roli** (oddiy
-foydalanuvchi, menejer, sotuv menejeri va h.k.) uchun o'zbek tilida matn va rasmli, qadamma-qadam
-yo'riqnoma yaratadigan vosita. Saytdagi rollar topiladi va qaysi rol uchun yozish variantlardan tanlanadi. U ikkita **alohida** dasturdan iborat:
+Bu vosita sayt yoki veb-tizimni o'zi o'rganadi va **foydalanuvchilar uchun rasmli yo'riqnoma**
+yozadi. Yo'riqnoma o'zbek tilida, qadamma-qadam, har bir vazifa rasmi bilan bo'ladi.
 
-| Papka | Dastur | Qayerda ishlaydi | Yo'riqnomani kim yozadi |
+- **Har bir rol uchun alohida yo'riqnoma:** oddiy foydalanuvchi, menejer, sotuvchi va h.k.
+  Administrator va saytni boshqaradigan rollar uchun yozilmaydi.
+- **Natija:** HTML, PDF, Word (DOCX) va PowerPoint (PPTX). Qo'shimcha: interaktiv tur va GIF.
+- **Lokal dasturda hammasi kompyuteringizda:** matnni Ollama modeli (`gemma4:26b`) yozadi.
+  Internet kerak emas.
+- **Boshqa odamlarning ma'lumotlari chiqmaydi:** ism, telefon, email kabi qiymatlar rasm va matnda
+  to'qima qiymatlarga almashtiriladi.
+
+## Ikki dastur
+
+| Papka | Dastur | Qayerda ishlaydi | Matnni kim yozadi |
 |---|---|---|---|
-| [`local/`](local/) | **Lokal dastur** (Django + Huey). Kompyuterdagi loyiha kodini va saytini o'rganadi | Foydalanuvchi kompyuteri, faqat `127.0.0.1` | Ollama |
-| [`server/`](server/) | **Server dastur** (Django + DRF + Celery). A, A' va B rejimlari, internetdagi saytlar bilan ishlaydi | Onlayn server (Docker) | Claude API |
+| [`local/`](local/) | **Lokal dastur** (Django + Huey) | O'z kompyuteringiz yoki serveringiz, faqat `127.0.0.1` | Ollama |
+| [`server/`](server/) | **Server dastur** (Django + DRF + Celery) | Onlayn server, Docker | Claude API |
 
-Ikki dastur bir-biriga ulanmaydi. Lokal dastur `blueprint.json` yoki `bundle.zip` yaratadi,
-uni serverga **odam o'zi yuklaydi** (server veb-sahifasidagi forma orqali).
+Ikki dastur bir-biriga ulanmaydi. Lokal dastur yaratgan `blueprint.json` yoki `bundle.zip` faylini
+serverga **odam o'zi yuklaydi**.
 
-Hujjatlar: [texnik topshiriq](docs/TZ.md), [arxitektura](docs/ARCHITECTURE.md), [vazifalar](docs/TASKS.md).
+Hujjatlar: [texnik topshiriq](docs/TZ.md) · [arxitektura](docs/ARCHITECTURE.md) ·
+[vazifalar](docs/TASKS.md) · [serverga o'rnatish](docs/DEPLOY.md)
 
-## Tuzilma
+## Tez boshlash
 
-```
-local/                    lokal dastur (alohida uv loyihasi)
-  packages/schemas        blueprint, capture, manual sxemalari
-  packages/scanner        kod tahlili (faqat lokalda)
-  packages/core           Tadqiqotchi, Yozuvchi, Renderer, xavfsizlik
-  yoriqnoma_local/        Django loyiha: sozlamalar, launcher
-  projects/ runs/ settings_app/ evaluation/    Django ilovalar
-  templates/ static/      HTMX sahifalar
-  tests/  startup.bat
-server/                   server dastur (alohida uv loyihasi)
-  packages/schemas        lokaldagi nusxa
-  packages/core           lokaldagi nusxa
-  yoriqnoma_server/       Django loyiha: settings/{base,dev,prod,test,e2e}, celery
-  accounts/ domains/ jobs/ scout/ security/ api/    Django ilovalar
-  templates/ static/      HTMX sahifalar
-  docker/                 Dockerfile'lar, compose.yml, Caddyfile, env shablonlari
-  tests/                  umumiy testlar, e2e/ (docker compose)
-docs/                     TZ, arxitektura, vazifalar, DEPLOY.md
-```
+| Sizda nima bor | Nima qilasiz |
+|---|---|
+| Windows, internet bor | `local/startup.bat` ni ikki marta bosing |
+| Windows, internet yo'q | [ISHLATISH.txt](ISHLATISH.txt) bo'yicha `packets` papkasi bilan o'rnating |
+| Ubuntu 22.04+ server, internet yo'q | `Ubuntulinux` papkasi: bir marta `bash yuklash.sh`, keyin har safar `bash start.sh` |
+| Onlayn server, Claude API | [Server dastur](#server-dastur) bo'limi |
 
-`schemas` va `core` ikkala dasturda aynan bir xil nusxada turadi, shuning uchun har bir
-dastur alohida o'rnatiladi. Nusxalar bir xilligini `tests/test_shared_copies.py` tekshiradi.
-
-## Talablar
-
-- [uv](https://docs.astral.sh/uv/). U Python 3.12 ni o'zi topadi yoki o'rnatadi.
-- Lokal dastur uchun: Ollama; Node.js 20+ faqat poligonning React qismini qayta build qilish uchun.
-- Server dastur uchun: Docker.
+Dastur `http://127.0.0.1:8765` da ochiladi.
 
 ## Lokal dastur
 
-**Ubuntu serverga (internetsiz):** `python local/ubuntu/yigish.py` yig'adigan `Ubuntulinux/` papkasini serverga ko'chiring, bir marta `bash yuklash.sh`, keyin `bash start.sh`. Batafsil: `local/ubuntu/OQING.txt`.
+### Windows'da
 
-**Windows'da tez ishga tushirish:** `local/startup.bat` faylini ikki marta bosing. Terminal yoki
-PATH sozlash kerak emas — fayl hammasini o'zi qiladi:
+`local/startup.bat` hammasini o'zi qiladi:
 
-1. `uv` ni topadi (PATH'da bo'lmasa ham); umuman bo'lmasa, rozilik so'rab rasmiy o'rnatuvchi bilan
-   o'rnatadi (PATH o'zgartirilmaydi). Python 3.12 ni ham `uv` o'zi yuklaydi.
-2. Kutubxonalarni o'rnatadi yoki yangilaydi.
-3. Saytni o'rganish uchun Chromium brauzerini o'rnatadi (faqat birinchi marta yuklanadi).
-4. Ollama ishlamayotgan bo'lsa, uni ishga tushiradi (o'rnatilmagan bo'lsa, qayerdan olishni aytadi).
-5. Dasturni `http://127.0.0.1:8765` da ochadi va brauzerni ochadi. Dastur allaqachon ishlayotgan
-   bo'lsa, faqat brauzerni ochadi.
+1. `uv` ni topadi; bo'lmasa, ruxsat so'rab o'rnatadi. Python 3.12 ni `uv` o'zi yuklaydi.
+2. Kutubxonalarni va Chromium brauzerini o'rnatadi (birinchi safar internet kerak).
+3. Ollama ishlamayotgan bo'lsa, uni ishga tushiradi. Ollama va modelni oldindan o'rnatasiz:
+   `ollama pull gemma4:26b`.
+4. Dasturni va brauzerni ochadi. To'xtatish: oynada `Ctrl+C`.
 
-To'xtatish uchun oynada `Ctrl+C` bosing yoki oynani yoping. Ish stolida yorliq kerak bo'lsa:
-faylni o'ng tugma bilan bosing → «Отправить / Send to» → «Рабочий стол / Desktop».
+Terminal orqali (Windows yoki Linux):
 
 ```bash
 cd local
 uv sync
-uv run playwright install chromium
-uv run yoriqnoma-local                     # http://127.0.0.1:8765 (--dev: DEBUG rejimi)
-uv run python manage.py <buyruq>           # scan | explore | write | render | run | bundle | cleanup | eval
-uv run demo-shop                           # poligon: http://127.0.0.1:8800
+uv run playwright install chromium         # Linux'da: playwright install --with-deps chromium
+uv run yoriqnoma-local                     # http://127.0.0.1:8765
 ```
 
-### Uch rejim
+### Ubuntu serverda, internetsiz
 
-«Yangi loyiha» formasida «Sizda nima bor?» savoliga javob berasiz. Dastur bitta, rejimga qarab
-faqat kerakli maydonlar chiqadi:
+`Ubuntulinux` papkasida kerakli hamma narsa bor: Python, kutubxonalar, brauzer, shriftlar, Ollama
+va model (jami 20 GB). `sudo` kerak emas, tizimga hech narsa yozilmaydi.
+
+1. Papkani serverga ko'chiring.
+2. Birinchi safar: `bash yuklash.sh`
+3. Har safar: `bash start.sh`
+
+Talab: 64-bitli Ubuntu 22.04 yoki yangirog'i, NVIDIA drayveri, yana 12 GB bo'sh joy. Toza Ubuntu
+22.04, 24.04 va 26.04 da internet o'chirilgan holda sinalgan.
+
+Dastur faqat serverning o'zida ochiladi. O'z kompyuteringizdan kirish:
+
+```bash
+ssh -L 8765:127.0.0.1:8765 USER@SERVER_IP
+```
+
+Papka hajmi katta bo'lgani uchun GitHub'da yo'q. Uni `python local/ubuntu/yigish.py` yig'adi;
+qisqa ko'rsatma: [local/ubuntu/OQING.txt](local/ubuntu/OQING.txt).
+
+### Internetdan uzish
+
+Har sahifaning tepasida **«Internetdan uzish»** belgisi bor. Boshida u belgilangan bo'ladi:
+
+- dastur faqat shu kompyuter va ichki tarmoqdagi saytlarga ulanadi;
+- internetdagi sayt uchun yo'riqnoma kerak bo'lsa, belgini olib tashlaysiz.
+
+Brauzersiz (terminal, CI) ishlatganda internetni `var/internet.on` nomli bo'sh fayl ochadi.
+
+### To'rt rejim
+
+«Yangi loyiha» formasida «Sizda nima bor?» savoliga javob berasiz:
 
 | Rejim | Nima kiritasiz | Test akkauntlar |
 |---|---|---|
-| 1. Sayt linki + admin login | sayt manzili, admin login va paroli (kod kerak emas) | vosita admin panelida yaratadi |
-| 2. Sayt linki + bitta rolning login va paroli | sayt manzili, rol nomi, shu rol egasining login va paroli | siz bergan akkaunt (saytda hech narsa yaratilmaydi) |
+| 1. Sayt linki + admin login | sayt manzili, admin login va paroli | vosita admin panelida o'zi yaratadi va ish oxirida o'chiradi |
+| 2. Sayt linki + bitta rolning login va paroli | sayt manzili, rol nomi, shu rol egasining login va paroli | siz bergan akkaunt; saytda yangi foydalanuvchi yaratilmaydi |
 | 3. Kod + sayt linki | kod papkasi yo'li, sayt manzili | o'zi ro'yxatdan o'tadi yoki siz berasiz |
-| 4. Kod + sayt linki + admin login | kod papkasi yo'li, sayt manzili, admin login va paroli | vosita admin panelida yaratadi |
+| 4. Kod + sayt linki + admin login | kod papkasi yo'li, sayt manzili, admin login va paroli | vosita admin panelida o'zi yaratadi va ish oxirida o'chiradi |
 
-«Tekshirish» kodni skanerlaydi va/yoki admin paneliga kirib rollarni o'qiydi. Keyin rolni tanlaysiz
-(administrator va adminga o'xshash rollar tanlanmaydi) va ishni boshlaysiz. 1- va 4-rejimda vosita
-yaratgan test foydalanuvchilar va ular yaratgan narsalar ish oxirida (xato bo'lsa ham) o'chiriladi;
-qolgani ish sahifasida ko'rinadi («Tozalashni qayta urinish» yoki `manage.py cleanup --run <id>`).
-Admin login faqat shu ish uchun: admin sahifalari rasmga olinmaydi va yo'riqnomaga kirmaydi,
-sozlamalar va boshqalarning yozuvlari o'zgartirilmaydi. Django admin va oddiy formali panellar
-qo'llab-quvvatlanadi; boshqalarida Ollama agenti xuddi shu cheklovlar ichida ishlaydi.
+- 1- va 2-rejimda kod kerak emas: vosita saytga kirib, barcha havolalarni o'zi ko'rib chiqadi. Shu
+  saytning bir nechta kirish sahifasini vergul bilan yozsa bo'ladi.
+- Sayt kirish uchun boshqa domenga o'tsa (SSO), o'sha domenni formada yozasiz.
+- O'chirish, bekor qilish va to'lov kabi amallar faqat tasdiqlash oynasigacha bajariladi.
+- Admin login faqat test foydalanuvchilar uchun: admin sahifalari rasmga olinmaydi, sozlamalar va
+  boshqalarning yozuvlari o'zgartirilmaydi. O'chmay qolgan test foydalanuvchi ish sahifasida
+  ko'rinadi («Tozalashni qayta urinish» yoki `manage.py cleanup --run <id>`).
 
-### Birinchi yo'riqnoma (demo_shop misolida)
+### Ish tartibi
 
-1. Ollama ishlayotganini va modelni tekshiring: `ollama pull gemma4:26b` (vision bor model).
-2. Poligonni ishga tushiring: `uv run demo-shop` (alohida terminalda).
-3. `uv run yoriqnoma-local` → brauzerda «Yangi loyiha»:
-   - kod papkasi: `local\fixtures\demo_shop`, sayt manzili: `http://127.0.0.1:8800`;
-   - pochta: «Papka», manzil: `local\fixtures\demo_shop\var\mail`.
-4. «Skanerlash» → «Ko'rib chiqish» (rollar, sahifalar, flow'lar; keraksizini chiqarish mumkin).
-5. «Ishga tushirish» → rol kartasini tanlang (Mijoz akkauntsiz ishlaydi; Menejer va Kuryer uchun
-   loyiha sahifasida test akkaunt qo'shing: `manager@demo.local` / `Manager12345`,
-   `courier@demo.local` / `Courier12345`) → «To'liq yo'riqnoma» → «Boshlash».
-6. Ish sahifasida jarayon jonli ko'rinadi; tugagach HTML, PDF, DOCX va qamrov hisoboti yuklab olinadi.
+1. **«Yangi loyiha»**: rejimni tanlang va maydonlarni to'ldiring.
+2. **«Tekshirish»** (3-rejimda «Skanerlash»): sayt yoki kod o'rganiladi. Tugagach sahifa o'zi
+   yangilanadi.
+3. **«Ko'rib chiqish»**: topilgan rollar, sahifalar va vazifalar. Keraksizini chiqarib tashlaysiz.
+4. **«Ishga tushirish»**: rolni va natija turini tanlang.
+5. Ish sahifasida jarayon jonli ko'rinadi. Tugagach fayllarni yuklab olasiz.
 
-Xuddi shuni terminalda ham qilish mumkin:
+Natija turlari:
+
+| Natija | Nima chiqadi |
+|---|---|
+| To'liq yo'riqnoma | HTML, PDF, DOCX, PPTX |
+| Blueprint | `blueprint.json`, server dasturning A rejimi uchun (1- va 2-rejimda yo'q) |
+| Bundle | `bundle.zip`, server dasturning A' rejimi uchun |
+
+### Yo'riqnoma qanday bo'ladi
+
+- Faqat rol haqiqatan qila oladigan va tekshirilgan vazifalar kiradi.
+- **Bir xil vazifa bir marta yoziladi**, manzili yoki nomi boshqacha bo'lsa ham. Aniq dalil
+  bo'lmasa, vazifalar birlashtirilmaydi.
+- **Rasm faqat to'liq yuklangan sahifadan olinadi.**
+- Xato sahifalar (404, 403) kirmaydi. Chiqarib tashlangan har narsa sababi bilan
+  `coverage_report.html` ga yoziladi.
+- PDF ko'pi bilan 60 varoq, PPTX ko'pi bilan 100 slayd.
+
+### Sinab ko'rish (demo_shop)
+
+Repoda sinov sayti bor. Uni alohida terminalda ishga tushiring:
+
+```bash
+cd local
+uv run demo-shop                           # http://127.0.0.1:8800
+```
+
+Keyin dasturda: «Yangi loyiha» → 2-rejim → manzil `http://127.0.0.1:8800`, rol nomi `Menejer`,
+login `manager@demo.local`, parol `Manager12345` → «Tekshirish» → «Ishga tushirish» →
+«To'liq yo'riqnoma». Bu akkaunt faqat sinov saytida bor.
+
+### Terminal buyruqlari
+
+```bash
+uv run python manage.py <buyruq>    # scan | explore | write | render | run | bundle | account | cleanup | eval
+```
+
+Masalan, kodi bor sayt uchun:
 
 ```bash
 uv run python manage.py scan --path fixtures/demo_shop --base-url http://127.0.0.1:8800 --name demo_shop --mailbox fixtures/demo_shop/var/mail
 uv run python manage.py run --project demo_shop --list-roles
-uv run python manage.py run --project demo_shop --output full --role customer
+uv run python manage.py run --project demo_shop --output full --role customer --formats html,pdf,docx,pptx
 ```
-
-Dastur ma'lumotlari `local/var/` da turadi (baza, Huey navbati, `secret.key`, `pseudonym.key`,
-`runs/`); bu papka git'ga tushmaydi. LLM javoblari keshlanadi (`var/cache/llm`), shuning uchun
-qayta yozish tez bo'ladi.
 
 ### Yangilash, interaktiv tur va GIF
 
-- **Oldingi natija asosida yangilash.** Tayyor «To'liq yo'riqnoma» ish sahifasidagi tugma (yoki
-  `manage.py run ... --previous <ish raqami>`) saytni qayta o'rganadi va `dist/changelog.md` tuzadi:
-  yangi, olib tashlangan va ekrani o'zgargan vazifalar, yangi sahifalar. Begona ma'lumot o'rniga
-  oldingi ishdagi to'qima qiymatlar qo'yiladi, shuning uchun o'zgarmagan ekranlar matni keshdan olinadi.
-- **Formatlar:** HTML, PDF, DOCX dan tashqari `tour` (Driver.js uchun `dist/tour/`: `tour.js`,
-  `tours.json`, qo'llanma) va `gif` (har vazifa uchun `dist/gif/*.gif`).
-- Rasmlar 2x (retina) sifatda olinadi.
-- CI namunasi: [`docs/ci/github-action.yml`](docs/ci/github-action.yml) — staging'ga deploy'dan keyin
-  yo'riqnomani yangilab, artifact sifatida saqlaydi (GPU va Ollama bor self-hosted runner kerak).
+- **Oldingi natija asosida yangilash:** tayyor ish sahifasidagi tugma (yoki
+  `manage.py run ... --previous <ish raqami>`) saytni qayta o'rganadi va nima o'zgarganini
+  `changelog.md` ga yozadi.
+- **Qo'shimcha formatlar:** `tour` (Driver.js uchun interaktiv tur) va `gif` (har vazifa uchun).
+- **CI namunasi:** [docs/ci/github-action.yml](docs/ci/github-action.yml). GPU va Ollama bor
+  self-hosted runner kerak.
+
+Dastur ma'lumotlari `local/var/` da (Ubuntu papkasida `malumotlar/` da) turadi: baza, kalitlar va
+natijalar. Bu papka git'ga tushmaydi.
 
 ### Skaner qaysi loyihalarni o'qiydi
 
@@ -178,6 +220,31 @@ docker compose -f docker/compose.yml up -d --build
 Dasturchi uchun (Docker'siz): `uv run python manage.py migrate && uv run python manage.py runserver`
 (dev sozlamalari, SQLite, fayllar `server/var/` da). Sekin testlar demo_shop'ni lokal dastur
 muhitidan alohida jarayon sifatida ishga tushiradi: `uv run pytest -m slow`.
+
+## Tuzilma
+
+```
+local/                    lokal dastur (alohida uv loyihasi)
+  packages/schemas        blueprint, capture, manual sxemalari
+  packages/scanner        kod tahlili (faqat lokalda)
+  packages/core           saytni o'rganish, yozish, fayl tayyorlash, xavfsizlik
+  yoriqnoma_local/        Django loyiha: sozlamalar, ishga tushirish, internet belgisi (net.py)
+  projects/ runs/ settings_app/ evaluation/    Django ilovalar
+  templates/ static/      HTMX sahifalar
+  ubuntu/                 Ubuntu papkasi: yuklash.sh, start.sh, yig'uvchi skriptlar
+  fixtures/               sinov saytlari: demo_shop, demo_django
+  startup.bat             Windows'da ishga tushirish
+server/                   server dastur (alohida uv loyihasi)
+  packages/               schemas va core ning aynan nusxasi
+  yoriqnoma_server/       Django loyiha: sozlamalar, celery
+  accounts/ domains/ jobs/ scout/ security/ api/    Django ilovalar
+  docker/                 Dockerfile'lar, compose.yml, Caddyfile, env shablonlari
+packets/lokal/            Windows'ga internetsiz o'rnatish skriptlari (katta fayllar git'da yo'q)
+docs/                     TZ, arxitektura, vazifalar, DEPLOY.md, sxemalar
+```
+
+`schemas` va `core` ikkala dasturda aynan bir xil turadi: birini o'zgartirsangiz, ikkinchisiga ham
+ko'chiring. Buni `tests/test_shared_copies.py` tekshiradi.
 
 ## Tekshiruvlar
 

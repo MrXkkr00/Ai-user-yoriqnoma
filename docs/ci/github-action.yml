@@ -69,6 +69,8 @@ jobs:
           MANAGER_PASSWORD: ${{ secrets.MANAGER_PASSWORD }}
         run: |
           uv run python manage.py migrate --noinput
+          # dastur boshida internetdan uzilgan: staging internetda bo'lsa, shu fayl ruxsat beradi
+          touch "$YORIQNOMA_VAR_DIR/internet.on"
           # birinchi marta loyiha yaratiladi, keyingi safarlar mavjud loyiha qayta skanerlanadi
           uv run python manage.py scan --project site || \
             uv run python manage.py scan --path "$GITHUB_WORKSPACE/site" \
