@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# MODELNI YUKLASH: gemma4:26b modelini internetdan bitta papkaga yuklaydi (18.8 GB).
+# OLLAMA VA MODELNI YUKLASH: Ollama dasturi va gemma4:26b modelini internetdan bitta
+# packets papkasiga yuklaydi (20.3 GB).
 # Bitta shu faylning o'zi yetarli. Internet kerak. Uzilib qolsa, qayta ishga tushiring:
 # qolgan joyidan davom etadi.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
-SOURCE="https://registry.ollama.ai/v2/library/gemma4/blobs"
 CHUNK=$((8 * 1024 * 1024))
 JOBS="${YORIQNOMA_OQIM:-8}"
 
@@ -24,34 +24,34 @@ finish() {
 trap finish EXIT
 fail() { echo; echo "XATO: $1"; exit 1; }
 
-# Ubuntulinux ichida bo'lsa packets/model ga, boshqa joyda bo'lsa yonidagi model papkasiga
-if [ -d "$HERE/packets" ]; then OUT="$HERE/packets/model"; else OUT="$HERE/model"; fi
-mkdir -p "$OUT/blobs" || fail "papka yaratib bo'lmadi: $OUT"
+# hammasi skript yonidagi packets papkasiga: packets/ollama va packets/model
+OUT="$HERE/packets"
+mkdir -p "$OUT/model/blobs" "$OUT/ollama" || fail "papka yaratib bo'lmadi: $OUT"
 
 if command -v curl >/dev/null; then TOOL=curl
 elif command -v wget >/dev/null; then TOOL=wget
 else fail "curl ham, wget ham yo'q. O'rnating: sudo apt install curl"; fi
 
-# katta fayllar: xesh va hajm
+# katta fayllar: xesh, hajm, qayerga, qayerdan
 BIG=(
-  "491f38afe0eb215a819c085110255fcebd6c68b4cc8e0f29168324ef3f913e32 461766752"
-  "7e78b02d928be76d0db72d23ba011aeae7fcdd9488358fd83741a8fd10b8556d 1194828128"
-  "a8bdd07a49b895083bb1420bb895ad9ab3e3b8f7d5cc42c7582ca0fa765eede2 17074419072"
+  "628c018404a4206493efd38e46251c154ede5141b8b8dc85c659b3b027c47379 1543547172 ollama/ollama-linux-amd64.tar.zst https://github.com/ollama/ollama/releases/download/v0.40.15/ollama-linux-amd64.tar.zst"
+  "491f38afe0eb215a819c085110255fcebd6c68b4cc8e0f29168324ef3f913e32 461766752 model/blobs/sha256-491f38afe0eb215a819c085110255fcebd6c68b4cc8e0f29168324ef3f913e32 https://registry.ollama.ai/v2/library/gemma4/blobs/sha256:491f38afe0eb215a819c085110255fcebd6c68b4cc8e0f29168324ef3f913e32"
+  "7e78b02d928be76d0db72d23ba011aeae7fcdd9488358fd83741a8fd10b8556d 1194828128 model/blobs/sha256-7e78b02d928be76d0db72d23ba011aeae7fcdd9488358fd83741a8fd10b8556d https://registry.ollama.ai/v2/library/gemma4/blobs/sha256:7e78b02d928be76d0db72d23ba011aeae7fcdd9488358fd83741a8fd10b8556d"
+  "a8bdd07a49b895083bb1420bb895ad9ab3e3b8f7d5cc42c7582ca0fa765eede2 17074419072 model/blobs/sha256-a8bdd07a49b895083bb1420bb895ad9ab3e3b8f7d5cc42c7582ca0fa765eede2 https://registry.ollama.ai/v2/library/gemma4/blobs/sha256:a8bdd07a49b895083bb1420bb895ad9ab3e3b8f7d5cc42c7582ca0fa765eede2"
 )
 
-echo "gemma4:26b modeli yuklanadi: $OUT"
+echo "Ollama va gemma4:26b modeli yuklanadi: $OUT"
 need=0
 for row in "${BIG[@]}"; do
-  read -r sha size <<<"$row"
-  f="$OUT/blobs/sha256-$sha"
-  [ -f "$f" ] || need=$((need + size))
+  read -r sha size name url <<<"$row"
+  [ -f "$OUT/$name" ] || need=$((need + size))
 done
 free=$(($(df -Pk "$OUT" | awk 'NR==2 {print $4}') * 1024))
 [ "$free" -gt "$need" ] || fail "diskda joy yetmaydi: $((need / 1000000000)) GB kerak, $((free / 1000000000)) GB bor."
 
 # 1. kichik fayllar shu skriptning ichida
 echo "[1/2] Kichik fayllar..."
-sed -n '/^__KICHIK_FAYLLAR__$/,$p' "$SELF" | tail -n +2 | base64 -d | tar -xzf - -C "$OUT" ||
+sed -n '/^__KICHIK_FAYLLAR__$/,$p' "$SELF" | tail -n +2 | base64 -d | tar -xzf - -C "$OUT/model" ||
   fail "skript fayli buzilgan, uni qayta ko'chiring."
 
 # bitta bo'lak: to'g'ri kelsa, faylning o'z joyiga yoziladi va belgilanadi
@@ -84,12 +84,13 @@ export CHUNK TOOL
 echo "[2/2] Katta fayllar (${#BIG[@]} ta)..."
 number=0
 for row in "${BIG[@]}"; do
-  read -r sha size <<<"$row"
+  read -r sha size name url <<<"$row"
   number=$((number + 1))
-  file="$OUT/blobs/sha256-$sha"
+  file="$OUT/$name"
+  what="$(case "$name" in ollama/*) echo Ollama ;; *) echo model ;; esac)"
   gb="$(awk -v s="$size" 'BEGIN {printf "%.1f", s / 1e9}')"
   if [ -f "$file" ]; then
-    echo "  $number-fayl ($gb GB): bor"
+    echo "  $number-fayl, $what ($gb GB): bor"
     continue
   fi
   part="$file.yuklanmoqda"
@@ -99,18 +100,18 @@ for row in "${BIG[@]}"; do
   [ -f "$part" ] || { rm -f "$marks"/*.ok; truncate -s "$size" "$part" || fail "fayl yaratib bo'lmadi"; }
   total=$(((size + CHUNK - 1) / CHUNK))
   for ((i = 0; i < total; i++)); do [ -f "$marks/$i.ok" ] || echo "$i"; done |
-    xargs -P "$JOBS" -I{} bash -c 'get_part "$@"' _ "$SOURCE/sha256:$sha" "$part" "$marks" {} "$size" &
+    xargs -P "$JOBS" -I{} bash -c 'get_part "$@"' _ "$url" "$part" "$marks" {} "$size" &
   job=$!
   trap 'kill "$job" 2>/dev/null; pkill -P "$job" 2>/dev/null; echo; echo "To'"'"'xtatildi. Qayta ishga tushirsangiz, davom etadi."; exit 130' INT TERM
   while kill -0 "$job" 2>/dev/null; do
     done_parts=$(find "$marks" -name '*.ok' | wc -l)
-    printf '\r  %s-fayl (%s GB): %3d%%  ' "$number" "$gb" $((done_parts * 100 / total))
+    printf '\r  %s-fayl, %s (%s GB): %3d%%  ' "$number" "$what" "$gb" $((done_parts * 100 / total))
     sleep 2
   done
   wait "$job"
   trap - INT TERM
   done_parts=$(find "$marks" -name '*.ok' | wc -l)
-  printf '\r  %s-fayl (%s GB): %3d%%  ' "$number" "$gb" $((done_parts * 100 / total))
+  printf '\r  %s-fayl, %s (%s GB): %3d%%  ' "$number" "$what" "$gb" $((done_parts * 100 / total))
   [ "$done_parts" = "$total" ] || fail "internet uzildi. Shu faylni qayta ishga tushiring: davom etadi."
   printf 'tekshirilmoqda... '
   if [ "$(sha256sum "$part" | cut -d' ' -f1)" != "$sha" ]; then
@@ -123,8 +124,12 @@ for row in "${BIG[@]}"; do
 done
 
 echo
-echo "TAYYOR. Model shu papkada: $OUT"
-[ -d "$HERE/packets" ] && echo "Endi yuklash.sh ni ishga tushiring."
+echo "TAYYOR. Ollama va model shu papkada: $OUT"
+if [ -f "$HERE/yuklash.sh" ]; then
+  echo "Endi yuklash.sh ni ishga tushiring."
+else
+  echo "Ichidagi model va ollama papkalarini Ubuntulinux/packets ichiga ko'chiring."
+fi
 exit 0
 __KICHIK_FAYLLAR__
 H4sIAAAAAAAC/+19a3PjxrGoP/tXIEy5JJZJCgTfSu0H7StRYmv3rrTHJ7WrYg2AAYUsCNAAKIlZ

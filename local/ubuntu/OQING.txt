@@ -13,7 +13,7 @@ NIMA KERAK
    Papkada terminal oching va yozing:
        bash yuklash.sh
 
-   Model (packets/model, 18 GB) papkada bo'lmasa, avval uni internetdan yuklang:
+   packets/model (18 GB) yoki packets/ollama (1.5 GB) bo'lmasa, avval internetdan yuklang:
        bash model_yuklash.sh
    Uzilib qolsa, qayta ishga tushiring: qolgan joyidan davom etadi.
 

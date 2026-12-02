@@ -29,6 +29,8 @@ CODE = ["yoriqnoma_local", "projects", "runs", "settings_app", "templates", "sta
 LIBRARIES = ["schemas", "scanner", "core"]
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "tests", ".mypy_cache", ".ruff_cache")
 # what only Windows needs, and what the Ubuntu folder adds to uv.lock
+OLLAMA_URL = "https://github.com/ollama/ollama/releases/download/v0.40.15"
+MODEL_URL = "https://registry.ollama.ai/v2/library/gemma4/blobs"
 SMALL = 1 << 20  # smaller model files travel inside model_yuklash.sh
 WINDOWS_ONLY = {"colorama"}
 EXTRA = {"zstandard", "tzdata"}
@@ -63,7 +65,7 @@ def code() -> None:
 
 
 def model_script() -> None:
-    """model_yuklash.sh: one file that downloads the model (its small files are inside it)."""
+    """model_yuklash.sh: one file that downloads Ollama and the model (small files inside it)."""
     model = PACKETS / "model"
     files = sorted(p for p in model.rglob("*") if p.is_file())
     big = [p for p in files if p.stat().st_size >= SMALL]
@@ -76,7 +78,15 @@ def model_script() -> None:
                 entry = tarfile.TarInfo(path.relative_to(model).as_posix())
                 entry.size = path.stat().st_size
                 tar.addfile(entry, io.BytesIO(path.read_bytes()))
-    rows = "\n".join(f'  "{p.name.removeprefix("sha256-")} {p.stat().st_size}"' for p in big)
+    ollama = PACKETS / "ollama" / "ollama-linux-amd64.tar.zst"
+    with ollama.open("rb") as fh:
+        digest = hashlib.file_digest(fh, "sha256").hexdigest()
+    rows = f'  "{digest} {ollama.stat().st_size} ollama/{ollama.name} {OLLAMA_URL}/{ollama.name}"'
+    for path in big:
+        sha = path.name.removeprefix("sha256-")
+        rows += (
+            f'\n  "{sha} {path.stat().st_size} model/blobs/{path.name} {MODEL_URL}/sha256:{sha}"'
+        )
     text = (LOCAL / "ubuntu" / "model_yuklash.sh").read_text(encoding="utf-8")
     text = text.replace("@@BIG@@", rows)
     text = text.replace("@@SMALL@@", base64.encodebytes(packed.getvalue()).decode().strip())

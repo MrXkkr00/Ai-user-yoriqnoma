@@ -25,8 +25,9 @@ fail() { echo "XATO: $1"; exit 1; }
 GLIBC="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
 [ "$(printf '2.35\n%s\n' "$GLIBC" | sort -V | head -1)" = "2.35" ] || fail "Ubuntu 22.04 yoki yangirog'i kerak."
 for d in python wheels chromium libs ollama model; do
-  if [ "$d" = model ] && [ -z "$(ls -A "$P/model/blobs" 2>/dev/null)" ]; then
-    fail "model yo'q. Internet bo'lsa, avval yuklang: bash model_yuklash.sh"
+  if { [ "$d" = model ] && [ -z "$(ls -A "$P/model/blobs" 2>/dev/null)" ]; } ||
+    { [ "$d" = ollama ] && [ ! -f "$P/ollama/ollama-linux-amd64.tar.zst" ]; }; then
+    fail "packets/$d yo'q. Internet bo'lsa, avval yuklang: bash model_yuklash.sh"
   fi
   [ -n "$(ls -A "$P/$d" 2>/dev/null)" ] || fail "packets/$d bo'sh. Papka to'liq ko'chirilmagan, qayta ko'chiring."
 done

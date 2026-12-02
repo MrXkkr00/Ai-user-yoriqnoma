@@ -68,8 +68,8 @@ va model (jami 20 GB). `sudo` kerak emas, tizimga hech narsa yozilmaydi.
 Talab: 64-bitli Ubuntu 22.04 yoki yangirog'i, NVIDIA drayveri, yana 12 GB bo'sh joy. Toza Ubuntu
 22.04, 24.04 va 26.04 da internet o'chirilgan holda sinalgan.
 
-Papkani model siz (3 GB) ko'chirib, modelni (18 GB) serverning o'zida internetdan yuklash ham mumkin:
-`bash model_yuklash.sh`. Bu bitta fayl o'zi yetarli, uzilib qolsa davom ettiradi.
+Papkani model va Ollama'siz (0,4 GB) ko'chirib, ularni (20 GB) serverning o'zida internetdan yuklash
+ham mumkin: `bash model_yuklash.sh`. Bu bitta fayl o'zi yetarli, uzilib qolsa davom ettiradi.
 
 Dastur faqat serverning o'zida ochiladi. O'z kompyuteringizdan kirish:
 
