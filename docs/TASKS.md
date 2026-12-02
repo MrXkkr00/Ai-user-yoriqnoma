@@ -46,7 +46,7 @@ Lokal dastur serverga ulanmaydi: blueprint va bundle serverga odam orqali o'tadi
    - Mailpit (Windows binary yoki Docker);
    - Docker Desktop (F5 dan boshlab, server dasturi uchun);
    - Claude Code.
-2. **Ollama modellarini yuklang:** `ollama pull gemma4:26b` va `ollama pull qwen3.6:27b`.
+2. **Ollama modelini yuklang:** `ollama pull gemma4:26b`.
 3. **Repo papkasini tayyorlang:**
    - bo'sh `ai-user-yoriqnoma` papkasini yarating;
    - bu to'plamdagi `CLAUDE.md` va `docs/` ni unga ko'chiring;
@@ -109,7 +109,7 @@ Vazifa: uv workspace skeletini yarat — 3 ta kutubxona paketi va 2 ta Django da
 - packages/*: pyproject.toml (hatchling), src/<nom>/__init__.py, tests/test_smoke.py.
   Bog'liqliklar ARCHITECTURE 1-bo'limdagi jadvalga mos. Paketlarda Django YO'Q.
 - apps/local: Django 5.2 loyiha (yoriqnoma_local), bo'sh ilovalar projects, runs, settings_app,
-  uploader, evaluation; SQLite var/local.sqlite3; LANGUAGE_CODE="uz", TIME_ZONE="Asia/Tashkent";
+  uploader; SQLite var/local.sqlite3; LANGUAGE_CODE="uz", TIME_ZONE="Asia/Tashkent";
   ALLOWED_HOSTS faqat 127.0.0.1/localhost; huey (SqliteHuey) ulangan; entry point yoriqnoma-local
   (hozircha runserver 127.0.0.1:8765 ni ishga tushiradi); "Salom" bosh sahifasi (base.html + HTMX ulangan).
 - apps/server: Django 5.2 loyiha (yoriqnoma_server), settings/{base,dev,prod}.py (django-environ),
@@ -741,26 +741,6 @@ Commit: "feat(local): htmx web ui".
 ```
 
 **Qabul mezoni:** `uv run yoriqnoma-local` ni ishga tushiring. Brauzerda quyidagi zanjirni boshidan oxirigacha o'tkazing: demo_shop loyihasini yaratish → skanerlash → ko'rib chiqish → "To'liq yo'riqnoma" → natijani ochish. Interfeys bo'yicha fikrlaringizni yozib qo'ying.
-
-### T20 — Modellarni solishtirish (`eval`)
-
-```
-@docs/TZ.md (FR-L12) @docs/ARCHITECTURE.md (9 Oltin to'plam)
-Vazifa: apps/local/evaluation ilovasi va tests/golden/.
-
-- tests/golden/: demo_shop capture'idan 25 ta holat (turli sahifalar, modal, forma, status) + har biri
-  uchun expected.json (sahifa vazifasida bo'lishi kerak kalit so'zlar, eslatilishi kerak markerlar,
-  eslatilmasligi kerak narsalar).
-- services.run_eval(models) (Huey vazifasi) va manage.py eval: har model uchun describe_flow/describe_statuses;
-  metrikalar: sxema xatosi, marker xatosi, kalit so'zlar qamrovi, taqiqlangan so'zlar, o'rtacha vaqt.
-- /eval/ sahifasi: modellar tanlash (Ollama ro'yxatidan), natijalar jadvali, yonma-yon matnlar,
-  har biriga 1–5 baho (bazaga saqlanadi), "Asosiy model qilib belgilash" tugmasi (AppSettings).
-- @llm test: gemma4:26b va qwen3.6:27b bilan.
-
-Commit: "feat(local): model evaluation".
-```
-
-**Qabul mezoni:** `/eval/` da ikki modelni solishtiring va asosiy modelni tanlang.
 
 > **F4 oxirida "Faza tekshiruvi" promptini yuboring.** Shu bosqichda lokal dastur to'liq ishlaydigan holatga keladi.
 

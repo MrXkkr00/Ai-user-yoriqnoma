@@ -289,7 +289,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 
   O'zgarishlar alohida "override" sifatida saqlanadi va blueprint'ga qo'llaniladi.
 - **FR-L6. Ollama.**
-  - Asosiy model `gemma4:26b`, muqobil `qwen3.6:27b`. Model sozlamalar sahifasida tanlanadi; o'rnatilgan modellar ro'yxati Ollama'dan olinadi.
+  - Model bitta: `gemma4:26b`. Boshqa model tanlanmaydi.
   - Sozlamalar: `temperature=0`, `num_ctx` 16384–32768, `format` ga JSON sxema, `keep_alive`.
   - Modelda `vision` imkoniyati borligi tekshiriladi.
 - **FR-L7. Ish sahifasi.**
@@ -306,7 +306,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - **FR-L10. Boshqaruv buyruqlari** (avtomatlashtirish va CI uchun):
 
   ```
-  manage.py scan | explore | write | render | run --output full|blueprint|bundle | bundle | cleanup --run <id> | eval
+  manage.py scan | explore | write | render | run --output full|blueprint|bundle | bundle | cleanup --run <id>
   ```
 
   Ular UI bilan bir xil servislarni chaqiradi.
@@ -332,11 +332,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Uzilganda brauzerning har bir so'rovi `url_guard` da, dasturning o'z ulanishlari audit hook'da to'xtatiladi; service worker'lar o'chiq; internetdagi Ollama ham rad etiladi.
   - Internetdagi sayt uchun «Tekshirish» yoki «Ishga tushirish» bosilsa, ish boshlanmaydi va nima qilish kerakligi aytiladi.
 - **FR-L15. Ubuntu papkasi (`Ubuntulinux/`).** Lokal dasturning Ubuntu 22.04+ (x86_64) uchun nusxasi: `yuklash.sh` (bir marta), `start.sh` (har safar), `dastur/`, `packets/`. O'rnatish internetsiz va sudo'siz: Python, kutubxonalar, brauzer, tizim kutubxonalari, shriftlar, Ollama va model `packets/` dan olinadi; tizimga hech narsa yozilmaydi. Papka git'da bor, lekin `packets/` fayllarining o'zi yo'q (20 GB): o'rnida nomlari yozilgan `packets/ROYXAT.txt` turadi. Papkani `local/ubuntu/yigish.py` yig'adi va yangilaydi; `dastur/` lokal kodning aynan nusxasi (`local/tests/test_ubuntu_copy.py`). Foydalanuvchi ma'lumoti (`var`) va kalitlar unga ko'chirilmaydi.
-- **FR-L12. `eval` — modellarni solishtirish.** Oltin to'plamda ikki modelni solishtiradi:
-  - sxema xatolari;
-  - marker xatolari;
-  - vaqt;
-  - qo'lda baholash uchun yonma-yon sahifa.
+
 
 ### 4.6. Server dastur — Django (FR-SV)
 

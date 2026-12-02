@@ -22,9 +22,8 @@ ai-user-yoriqnoma/
 │   ├── projects/                  # Project, ProjectAccount; scan + blueprint ko'rib chiqish
 │   ├── runs/                      # Run, RunEvent, InputRequest; services.py; tasks.py (huey)
 │   ├── settings_app/              # AppSettings (Ollama)
-│   ├── evaluation/                # model solishtirish
 │   ├── templates/  static/        # HTMX (htmx.min.js lokal nusxa, CDN yo'q)
-│   ├── */management/commands/     # scan, explore, write, render, run, bundle, eval
+│   ├── */management/commands/     # scan, explore, write, render, run, bundle
 │   ├── packages/
 │   │   ├── schemas/src/yoriqnoma_schemas/
 │   │   │   ├── common.py          # Target, BBox, Role, Stage, Confidence...
@@ -58,7 +57,7 @@ ai-user-yoriqnoma/
 │   │       │                      # django_admin, form_admin, agent_admin, provisioner
 │   │       └── pipeline.py        # run_explore(), run_write(), run_render() — dasturlar chaqiradi
 │   ├── fixtures/demo_shop/        # poligon (§10)
-│   ├── tests/                     # test_no_db_drivers.py, test_shared_copies.py, golden/
+│   ├── tests/                     # test_no_db_drivers.py, test_shared_copies.py, test_ubuntu_copy.py
 │   └── var/                       # o'z ma'lumotlari: local.sqlite3, huey.sqlite3, kalitlar, runs/ (git'da yo'q)
 └── server/                        # SERVER DASTUR — §7
     ├── pyproject.toml  uv.lock  .python-version   # yoriqnoma-server + workspace (packages/*)
@@ -495,7 +494,7 @@ def run_render(run_dir: Path, formats: set[str]) -> RenderResult
 
 ```python
 class AppSettings(models.Model):          # yagona yozuv (singleton)
-    ollama_host = URLField(default="http://127.0.0.1:11434"); ollama_model = CharField(default="gemma4:26b")
+    ollama_host = URLField(default="http://127.0.0.1:11434")   # model bitta: core DEFAULT_MODEL = "gemma4:26b"
     num_ctx = IntegerField(default=24576); language = CharField(default="uz")
 
 class Project(models.Model):
@@ -564,7 +563,6 @@ class InputRequest(models.Model): run = FK; kind; message; value_enc = BinaryFie
 | `POST /runs/<id>/cleanup/` | Test foydalanuvchilarni tozalashni qayta urinish (1- va 4-rejim) |
 | `POST /runs/<id>/open-folder/` | Papkani ochish: Windows'da `os.startfile`, Linux'da `xdg-open` |
 | `/settings/` | Ollama (host, model ro'yxati, ulanish testi) |
-| `/eval/` | Modellarni solishtirish natijalari |
 
 ### 6.5. Boshqaruv buyruqlari
 
@@ -576,7 +574,6 @@ manage.py render  --run <id> [--formats html,pdf,docx]
 manage.py run     --project <slug> --output full|blueprint|bundle [--role <id> ...] [--list-roles] [--model ...]
 manage.py bundle  --run <id> --out bundle.zip
 manage.py cleanup --run <id>                      # 1- va 4-rejim: saytda qolgan test foydalanuvchilarni o'chirish
-manage.py eval    --golden tests/golden/ --models gemma4:26b,qwen3.6:27b
 ```
 
 Buyruqlar UI bilan bir xil `services.py` funksiyalarini chaqiradi. Terminalda `HumanInput` — `input()` orqali.
@@ -724,7 +721,6 @@ Hodisalar `JobEvent` da saqlanadi. UI ularni `/jobs/<id>/events/?after=<event_id
 - **Django sozlamalari testlarda:**
   - lokal uchun Huey `immediate=True` (`yoriqnoma_local.settings_test`);
   - server uchun `CELERY_TASK_ALWAYS_EAGER=True`; unit testlar SQLite'da, `server` marker testlari compose'dagi PostgreSQL'da.
-- **Oltin to'plam** `local/tests/golden/`: 20–30 holat (rasm + elementlar) va kutilgan natija belgilari.
 - **`tests/test_shared_copies.py`** (ikkala dasturda bir xil): `schemas` va `core` ning lokal va server nusxalari bayt-ma-bayt bir xil; `scanner` serverda yo'q.
 - **`tests/test_no_db_drivers.py`** (ikkala dasturda bir xil): `packages/scanner` va `packages/core` ning manba kodida (AST) va `pyproject` bog'liqliklarida `sqlite3`, `psycopg`, `pymysql`, `sqlalchemy`, `sqlmodel`, `asyncpg`, `aiosqlite`, `django` bo'lmasligi tekshiriladi.
 
@@ -790,7 +786,7 @@ Seed'da `manager` va `courier` test akkauntlari bor: ular sayt egasi beradigan a
 
 ## 11. Amalga oshirish holati va farqlar (2026-11-10)
 
-Lokal dastur (F0–F4, T00–T20, T29, T30) va server dastur (F5–F6, T21–T28) qurildi. Lokal dastur demo_shop'da to'liq tekshirildi. Server: unit va sekin testlar (demo_shop, haqiqiy brauzer, Claude o'rnida FakeProvider) yashil; docker compose bilan e2e testlar yozilgan, lekin Docker va Claude kaliti bo'lgan mashinada ishga tushirilishi kerak. Quyidagilar yuqoridagi tavsifdan farq qiladi yoki uni to'ldiradi:
+Lokal dastur (F0–F4, T00–T19, T29, T30) va server dastur (F5–F6, T21–T28) qurildi. Lokal dastur demo_shop'da to'liq tekshirildi. Server: unit va sekin testlar (demo_shop, haqiqiy brauzer, Claude o'rnida FakeProvider) yashil; docker compose bilan e2e testlar yozilgan, lekin Docker va Claude kaliti bo'lgan mashinada ishga tushirilishi kerak. Quyidagilar yuqoridagi tavsifdan farq qiladi yoki uni to'ldiradi:
 
 **Sxemalar** (`schema_version` "1.0" qoldi: hali hech qanday iste'molchi yo'q, yangi maydonlarning hammasi ixtiyoriy):
 - `Entity`: `status_field` (API javobidagi status maydoni), `created_by` (yaratadigan rollar).
@@ -817,11 +813,11 @@ Lokal dastur (F0–F4, T00–T20, T29, T30) va server dastur (F5–F6, T21–T28
 
 **Tadqiqotchi:** holatlar grafi va yamalgan statuslar `explorer/runner.py` ichida (`_state_graph`, `_patched_statuses`); JS kodlari `explorer/js.py` da; `ExploreOptions` va protokollar `explorer/options.py` da. Chiqish va hisobni o'chirish flow'lari eng oxirida, yamalgan statuslar va holatlar grafidan keyin bajariladi. Ro'yxat sahifasidan bitta-ikkita boshqa foydalanuvchi yozuvi ochiladi (ma'lumotlari almashtirilgan holda). `datagen` Faker'siz: o'zbekcha ism va manzillar ro'yxati bilan. OCR matnidagi yo'qolgan bo'shliqlar hisobga olinadi («Qabulqiluvchi:...»).
 
-**Yozuvchi:** javob sxemalari `writer/answers.py` da. Ollama'da `think=False`; model takrorlanib qolsa (`repeat limit`), bir marta `temperature=0.4` bilan qayta so'raladi. Prompt versiyasi `tasks.PROMPT_VERSION`. Modellar solishtiruvi (`manage.py eval`, 25 holat, RTX 3090, 2026-11-08): gemma4:26b — sxema xatosi 0, marker xatosi 3, taqiqlangan so'z 0, kalit so'z qamrovi 79%, o'rtacha 2,0 s; qwen3.6:27b — 0, 5, 2 (yo'q «administrator»ni o'ylab topdi), 73%, 3,7 s. Asosiy model: gemma4:26b; qwen muqobil sifatida qoladi (ikkalasida ham vision bor).
+**Yozuvchi:** javob sxemalari `writer/answers.py` da. Ollama'da `think=False`; model takrorlanib qolsa (`repeat limit`), bir marta `temperature=0.4` bilan qayta so'raladi. Prompt versiyasi `tasks.PROMPT_VERSION`. Model bitta: `gemma4:26b` (vision bor).
 
 **Renderer:** rasmlar 2x (retina, `device_scale_factor=2.0`), PNG + WebP. Qidiruv indeksi `search_index.json` va `file://` da ishlashi uchun `search_index.js`.
 
-**Lokal dastur:** boshqaruv buyruqlari `runs/management/commands/` da (qo'shimcha `account` buyrug'i — test akkaunt qo'shish) va `evaluation/management/commands/eval.py`. Statik fayllar waitress orqali Django'ning o'zidan beriladi (`var/static`, faqat 127.0.0.1). Pipeline Huey thread'ida `asyncio.run` bilan, ORM chaqiruvlari alohida DB thread'ida. Oltin to'plam: `local/tests/golden/` — 25 holat (24 tasi demo_shop, 1 tasi demo_django). OCR modeli lotin: kirill matni buzilib o'qiladi («MBaHOB»), shuning uchun begona zonadagi rasmda bunday yoki kirill qatori ism bo'lishi mumkin deb to'qima qiymatga almashtiriladi (default-deny, `ocr.unreadable`; «JavaScript», «TypeError» kabi so'zlar bunga kirmaydi).
+**Lokal dastur:** boshqaruv buyruqlari `runs/management/commands/` da (qo'shimcha `account` buyrug'i — test akkaunt qo'shish). Statik fayllar waitress orqali Django'ning o'zidan beriladi (`var/static`, faqat 127.0.0.1). Pipeline Huey thread'ida `asyncio.run` bilan, ORM chaqiruvlari alohida DB thread'ida. OCR modeli lotin: kirill matni buzilib o'qiladi («MBaHOB»), shuning uchun begona zonadagi rasmda bunday yoki kirill qatori ism bo'lishi mumkin deb to'qima qiymatga almashtiriladi (default-deny, `ocr.unreadable`; «JavaScript», «TypeError» kabi so'zlar bunga kirmaydi).
 
 **Core (server uchun):** `ExploreOptions.passive` — tasdiqlanmagan domen (SEC-9): faqat mehmon flow'lari, ular ham faqat o'qiydigan qadamlar bilan (`goto`, `click`, `expect_*`); `PolicyEngine(passive=True)` GET'dan boshqa so'rovni bloklaydi; yamalgan statuslar va login yo'q. `url_guard.HostGuard` — brauzerning har bir so'rovi hostini (redirect, boshqa domendagi resurs, websocket) qayta tekshiradi, DNS javoblari 60 soniya keshlanadi; `Firewall(guard=...)` bilan lokalda ham ishlaydi (lokalda `allow_private=True`, lekin metadata va link-local baribir yopiq).
 

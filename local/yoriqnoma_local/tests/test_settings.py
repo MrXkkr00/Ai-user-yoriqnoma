@@ -6,7 +6,7 @@ from huey.contrib.djhuey import HUEY
 
 from yoriqnoma_local import settings as local_settings
 
-LOCAL_APPS = ["projects", "runs", "settings_app", "evaluation"]
+LOCAL_APPS = ["projects", "runs", "settings_app"]
 
 
 def test_listens_on_loopback_only() -> None:

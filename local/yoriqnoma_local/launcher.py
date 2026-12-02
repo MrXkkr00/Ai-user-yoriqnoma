@@ -98,7 +98,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     from yoriqnoma_local.health import all_checks
 
     cfg = AppSettings.load()
-    for check in all_checks(cfg.ollama_host, cfg.ollama_model):
+    for check in all_checks(cfg.ollama_host):
         mark = "OK " if check.ok else "!! "
         print(f"{mark}{check.name}: {check.message}" + (f" — {check.fix}" if check.fix else ""))
 

@@ -27,7 +27,6 @@ from runs.services import (
     start_run,
     update_run,
 )
-from settings_app.models import AppSettings
 
 
 @require_http_methods(["GET", "POST"])
@@ -40,10 +39,7 @@ def run_new(request: HttpRequest, pk: int) -> HttpResponse:
     bp, _ = effective_blueprint(version)
     options = role_options(project, bp)
     choices = [(o.id, o.label) for o in options if o.selectable]
-    cfg = AppSettings.load()
-    form = NewRunForm(
-        request.POST or None, role_choices=choices, initial={"model": cfg.ollama_model}
-    )
+    form = NewRunForm(request.POST or None, role_choices=choices)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         roles = d["roles"] if d["output"] != "blueprint" else [""]
@@ -55,7 +51,6 @@ def run_new(request: HttpRequest, pk: int) -> HttpResponse:
                         project,
                         d["output"],
                         role,
-                        d["model"] or cfg.ollama_model,
                         d["formats"] or list(DEFAULT_FORMATS),
                     )
                 )

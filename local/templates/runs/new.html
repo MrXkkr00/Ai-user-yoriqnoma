@@ -26,7 +26,7 @@
   <h2>Natija turi</h2>
   <div class="grid three">
     <label class="card option"><input type="radio" name="output" value="full" checked>
-      <strong>To'liq yo'riqnoma</strong><p class="small">Lokal, Ollama bilan. HTML, PDF, DOCX. Taxminan 5–30 daqiqa.</p></label>
+      <strong>To'liq yo'riqnoma</strong><p class="small">Lokal, Ollama bilan. HTML, PDF, DOCX, PPTX. Taxminan 5–30 daqiqa.</p></label>
     <label class="card option"><input type="radio" name="output" value="blueprint">
       <strong>Blueprint (server A uchun)</strong><p class="small">Faqat blueprint.json — darhol. Serverga o'zingiz yuklaysiz.</p></label>
     <label class="card option"><input type="radio" name="output" value="bundle">
@@ -34,7 +34,6 @@
   </div>
 
   <div class="card full-only">
-    <label>Model {{ form.model }}</label>
     <div>Formatlar: {% for c in form.formats %}<label class="inline">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
   </div>
   <button type="submit">Boshlash</button>

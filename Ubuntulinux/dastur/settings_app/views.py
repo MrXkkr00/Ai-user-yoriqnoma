@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from settings_app.models import AppSettings
+from yoriqnoma_core.writer.providers.ollama import DEFAULT_MODEL
 from yoriqnoma_local import net
 from yoriqnoma_local.health import check_ollama
 
@@ -23,10 +24,9 @@ class SettingsForm(_SettingsFormBase):
 
     class Meta:
         model = AppSettings
-        fields = ["ollama_host", "ollama_model", "num_ctx", "language"]
+        fields = ["ollama_host", "num_ctx", "language"]
         labels = {
             "ollama_host": "Ollama manzili",
-            "ollama_model": "Model",
             "num_ctx": "Kontekst hajmi (num_ctx)",
             "language": "Til",
         }
@@ -45,16 +45,6 @@ class SettingsForm(_SettingsFormBase):
         return value
 
 
-def installed_models(host: str) -> list[str]:
-    from yoriqnoma_core.writer.providers import OllamaProvider
-    from yoriqnoma_core.writer.providers.base import ProviderError
-
-    try:
-        return OllamaProvider(host=host).installed_models()
-    except ProviderError:
-        return []
-
-
 @require_http_methods(["GET", "POST"])
 def settings_view(request: HttpRequest) -> HttpResponse:
     cfg = AppSettings.load()
@@ -63,13 +53,11 @@ def settings_view(request: HttpRequest) -> HttpResponse:
         form.save()
         messages.success(request, "Sozlamalar saqlandi.")
         return redirect("settings")
-    return render(
-        request, "settings.html", {"form": form, "models": installed_models(cfg.ollama_host)}
-    )
+    return render(request, "settings.html", {"form": form, "model": DEFAULT_MODEL})
 
 
 @require_POST
 def settings_test(request: HttpRequest) -> HttpResponse:
     cfg = AppSettings.load()
-    checks = check_ollama(cfg.ollama_host, cfg.ollama_model)
+    checks = check_ollama(cfg.ollama_host)
     return render(request, "partials/checks.html", {"checks": checks})

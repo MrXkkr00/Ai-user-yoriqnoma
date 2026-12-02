@@ -46,6 +46,7 @@ from yoriqnoma_core.pipeline import (
 )
 from yoriqnoma_core.writer.providers import OllamaProvider
 from yoriqnoma_core.writer.providers.base import ProviderError
+from yoriqnoma_core.writer.providers.ollama import DEFAULT_MODEL
 from yoriqnoma_local import net
 from yoriqnoma_local.keys import decrypt, encrypt, pseudonym_key
 from yoriqnoma_schemas import Blueprint, CaptureRun, load_json, save_json
@@ -113,7 +114,6 @@ def start_run(
     project: Project,
     output: str,
     role: str = "",
-    model: str = "",
     formats: list[str] | None = None,
     enqueue: bool = True,
     previous: Run | None = None,
@@ -143,7 +143,7 @@ def start_run(
         blueprint=version,
         role=role if output != "blueprint" else "",
         output=output,
-        model=model or AppSettings.load().ollama_model,
+        model=DEFAULT_MODEL,
         formats=[f for f in (formats or list(DEFAULT_FORMATS)) if f in FORMATS] or ["html"],
         run_dir=str(run_dir),
         previous=previous,
@@ -404,7 +404,7 @@ def update_run(run: Run) -> Run:
     """A new full run of the same role that compares itself with ``run`` (T30)."""
     if run.output != "full" or run.status != "done":
         raise RunError("Faqat tayyor «To'liq yo'riqnoma» natijasini yangilash mumkin")
-    return start_run(run.project, "full", run.role, run.model, list(run.formats), previous=run)
+    return start_run(run.project, "full", run.role, list(run.formats), previous=run)
 
 
 def provider_for(run: Run) -> OllamaProvider:
@@ -412,9 +412,10 @@ def provider_for(run: Run) -> OllamaProvider:
     offline = net.problem(cfg.ollama_host)  # an Ollama on the internet
     if offline:
         raise RunError(offline)
-    return OllamaProvider(
-        host=cfg.ollama_host, model=run.model or cfg.ollama_model, num_ctx=cfg.num_ctx
-    )
+    if run.model != DEFAULT_MODEL:  # an older run may name another model
+        Run.objects.filter(pk=run.pk).update(model=DEFAULT_MODEL)
+        run.model = DEFAULT_MODEL
+    return OllamaProvider(host=cfg.ollama_host, num_ctx=cfg.num_ctx)
 
 
 def _finish(run: Run, status: str, error: str = "") -> None:

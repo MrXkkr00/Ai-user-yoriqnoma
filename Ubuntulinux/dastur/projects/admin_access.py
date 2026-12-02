@@ -63,7 +63,7 @@ def admin_options(project: Project, run_id: str) -> ExploreOptions:
 def agent_provider() -> OllamaProvider | None:
     """Ollama drives an admin panel no adapter knows (only then is it used)."""
     cfg = AppSettings.load()
-    return OllamaProvider(host=cfg.ollama_host, model=cfg.ollama_model, num_ctx=cfg.num_ctx)
+    return OllamaProvider(host=cfg.ollama_host, num_ctx=cfg.num_ctx)
 
 
 async def _roles(prov: Provisioner) -> list[RoleCandidate]:

@@ -85,7 +85,7 @@ def test_site_on_the_internet_is_explained_to_the_user(client: Any, guarded: Non
 
 
 def test_settings_refuse_an_ollama_on_the_internet(client: Any, guarded: None) -> None:
-    data = {"ollama_host": PUBLIC, "ollama_model": "m", "num_ctx": 24576, "language": "uz"}
+    data = {"ollama_host": PUBLIC, "num_ctx": 24576, "language": "uz"}
     assert "internetdan uzilgan" in client.post("/settings/", data).content.decode()
 
 
@@ -151,7 +151,7 @@ def test_start_of_the_program_cuts_the_internet(
 
     net.set_online(True)
     monkeypatch.setattr(management, "call_command", lambda *a, **k: None)
-    monkeypatch.setattr("yoriqnoma_local.health.all_checks", lambda host, model: [])
+    monkeypatch.setattr("yoriqnoma_local.health.all_checks", lambda host: [])
     monkeypatch.setattr(launcher, "serve", lambda port: None)
     launcher.main(["--no-browser", "--no-worker"])
     assert not net.online()

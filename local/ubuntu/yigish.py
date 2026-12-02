@@ -22,7 +22,7 @@ from pathlib import Path
 LOCAL = Path(__file__).resolve().parent.parent
 OUT = LOCAL.parent / "Ubuntulinux"
 PACKETS = OUT / "packets"
-CODE = ["yoriqnoma_local", "projects", "runs", "settings_app", "evaluation", "templates", "static"]
+CODE = ["yoriqnoma_local", "projects", "runs", "settings_app", "templates", "static"]
 LIBRARIES = ["schemas", "scanner", "core"]
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "tests", ".mypy_cache", ".ruff_cache")
 # what only Windows needs, and what the Ubuntu folder adds to uv.lock
@@ -50,8 +50,6 @@ def code() -> None:
         shutil.copytree(
             LOCAL / "packages" / name / "src", target / "packages" / name / "src", ignore=IGNORE
         )
-    golden = LOCAL / "tests" / "golden"  # /eval/ compares models on it
-    shutil.copytree(golden, target / "tests" / "golden")
     shutil.copy(LOCAL / "manage.py", target / "manage.py")
     (target / "ubuntu").mkdir()
     for name in ("muhit.sh", "ishga.py", "tekshir.py"):

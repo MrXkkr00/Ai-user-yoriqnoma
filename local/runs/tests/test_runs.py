@@ -133,3 +133,17 @@ def test_outputs_on_demo_shop(
         assert (base / "dist" / "html" / "index.html").is_file()
         assert list((base / "dist").glob("* uchun * yo*riqnomasi.docx"))  # render.output_name
     assert Run.objects.get(pk=run.pk).events.filter(message="Tayyor.").exists()
+
+
+@pytest.mark.django_db
+def test_only_gemma_writes_manuals(client: Client) -> None:
+    from types import SimpleNamespace
+
+    from runs.services import provider_for
+
+    old = SimpleNamespace(pk=0, model="another:1b")  # a run of an older version
+    assert provider_for(old).model == "gemma4:26b" and old.model == "gemma4:26b"  # type: ignore[arg-type]
+    page = client.get("/settings/").content.decode()
+    assert "gemma4:26b" in page and 'name="ollama_model"' not in page
+    assert client.get("/eval/").status_code == 404
+    assert "solishtirish" not in client.get("/").content.decode()

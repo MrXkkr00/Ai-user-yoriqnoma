@@ -24,7 +24,6 @@ from yoriqnoma_core.writer.providers.base import (
 )
 
 DEFAULT_MODEL = "gemma4:26b"
-FALLBACK_MODEL = "qwen3.6:27b"
 
 
 class OllamaProvider:

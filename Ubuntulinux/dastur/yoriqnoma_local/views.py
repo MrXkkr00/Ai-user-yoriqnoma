@@ -21,7 +21,7 @@ def system_status(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "partials/system_status.html",
-        {"checks": all_checks(cfg.ollama_host, cfg.ollama_model)},
+        {"checks": all_checks(cfg.ollama_host)},
     )
 
 

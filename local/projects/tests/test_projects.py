@@ -131,7 +131,6 @@ def test_local_app_never_talks_to_the_server() -> None:
         "projects",
         "runs",
         "settings_app",
-        "evaluation",
         "templates",
     ):
         for path in (root / folder).rglob("*"):

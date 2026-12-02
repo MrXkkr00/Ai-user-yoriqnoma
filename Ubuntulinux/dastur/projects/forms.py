@@ -243,7 +243,6 @@ class NewRunForm(forms.Form):
     output = forms.ChoiceField(
         label="Natija turi", choices=OUTPUTS, widget=forms.RadioSelect, initial="full"
     )
-    model = forms.CharField(label="Model", required=False)
     formats = forms.MultipleChoiceField(
         label="Formatlar",
         required=False,

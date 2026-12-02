@@ -3,9 +3,7 @@
 Bu papkada lokal dastur (`local/`) boshqa kompyuterda **internetsiz** o'rnatilishi va ishlashi
 uchun kerak bo'lgan hamma narsa bor. Hajmi taxminan 20 GB, uning 17,4 GB i `gemma4:26b` modeli.
 
-Faqat asosiy model `gemma4:26b` olingan. Muqobil `qwen3.6:27b` (16,8 GB) bu to'plamga kirmaydi:
-dastur unga muhtoj emas, faqat `manage.py eval` (modellarni solishtirish) uni standart ro'yxatda
-chaqiradi. Kerak bo'lsa, `eval --models gemma4:26b` deb ishlating.
+Model bitta: `gemma4:26b`.
 
 Mo'ljallangan kompyuter: Windows 10/11, 64-bit (x64).
 
@@ -54,7 +52,7 @@ Bu kompyuterda loyihaning toza nusxasida sinaldi: uv keshi bo'sh, Python o'rnati
 
 - `install_offline.bat` xatosiz o'tdi (11 s, modellardan tashqari): Python `python/` dan o'rnatildi,
   81 ta paket `wheels/` dan o'rnatildi, `uv sync` internetsiz o'tdi va `uv.lock` o'zgarmadi.
-- Qwen olib tashlangach, Ollama `ollama/models/` papkasidan `gemma4:26b` ni ko'rdi (`ollama list`,
+- Ollama `ollama/models/` papkasidan `gemma4:26b` ni ko'rdi (`ollama list`,
   `ollama show`: vision bor). Fayllarning sha256 hashlari manifest bilan mos.
 - `startup.bat` dasturni ishga tushirdi. Ishga tushish tekshiruvlari (bu kompyuterning Ollama'sida): Ollama ishlayapti, 2 ta model
   topildi, «gemma4:26b» rasmlarni ko'radi, Chromium o'rnatilgan. Bosh sahifa 200 qaytardi.

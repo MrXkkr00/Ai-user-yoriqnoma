@@ -8,7 +8,7 @@ import pytest
 
 LOCAL = Path(__file__).resolve().parent.parent
 COPY = LOCAL.parent / "Ubuntulinux" / "dastur"
-PARTS = ["yoriqnoma_local", "projects", "runs", "settings_app", "evaluation", "templates", "static"]
+PARTS = ["yoriqnoma_local", "projects", "runs", "settings_app", "templates", "static"]
 PARTS += [f"packages/{name}/src" for name in ("schemas", "scanner", "core")]
 SKIP = {"__pycache__", "tests", ".mypy_cache", ".ruff_cache"}
 

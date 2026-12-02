@@ -47,7 +47,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("--role", required=True)
     run.add_argument("--out", type=Path, required=True)
     run.add_argument("--provider", choices=["fake", "ollama"], default="fake")
-    run.add_argument("--model", default="gemma4:26b")
     run.add_argument("--ollama-host", default="http://127.0.0.1:11434")
     run.add_argument("--accounts", type=Path, help="JSON: {role: {A: {login, password}}}")
     run.add_argument("--mailbox", default="", help="folder of .eml files, or Mailpit URL")
@@ -84,9 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         pseudonym_scope=previous_scope(args.previous),
     )
     provider: LLMProvider = (
-        FakeProvider()
-        if args.provider == "fake"
-        else OllamaProvider(host=args.ollama_host, model=args.model)
+        FakeProvider() if args.provider == "fake" else OllamaProvider(host=args.ollama_host)
     )
     progress = ConsoleProgressSink()
     cancel = NeverCancel()

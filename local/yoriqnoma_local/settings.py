@@ -45,7 +45,6 @@ INSTALLED_APPS = [
     "projects",
     "runs",
     "settings_app",
-    "evaluation",
 ]
 
 MIDDLEWARE = [

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from yoriqnoma_core.writer.providers import OllamaProvider
 from yoriqnoma_core.writer.providers.base import ProviderError
+from yoriqnoma_core.writer.providers.ollama import DEFAULT_MODEL
 
 
 @dataclass
@@ -18,7 +19,8 @@ class Check:
     fix: str = ""
 
 
-def check_ollama(host: str, model: str) -> list[Check]:
+def check_ollama(host: str) -> list[Check]:
+    model = DEFAULT_MODEL
     provider = OllamaProvider(host=host, model=model)
     try:
         models = provider.installed_models()
@@ -26,7 +28,7 @@ def check_ollama(host: str, model: str) -> list[Check]:
         return [
             Check("Ollama", False, str(exc), "Ollama dasturini ishga tushiring (ollama serve).")
         ]
-    out = [Check("Ollama", True, f"ishlayapti ({host}), {len(models)} ta model o'rnatilgan")]
+    out = [Check("Ollama", True, f"ishlayapti ({host})")]
     if model not in models and f"{model}:latest" not in models:
         out.append(
             Check("Model", False, f"«{model}» o'rnatilmagan", f"Terminalda: ollama pull {model}")
@@ -42,7 +44,7 @@ def check_ollama(host: str, model: str) -> list[Check]:
             vision,
             f"«{model}»"
             + (" rasmlarni ko'radi" if vision else " rasmlarni ko'rmaydi (vision yo'q)"),
-            "" if vision else "Vision imkoniyati bor model tanlang (gemma4:26b).",
+            "" if vision else f"Modelni qayta yuklang: ollama pull {model}",
         )
     )
     return out
@@ -86,5 +88,5 @@ def check_url(url: str) -> Check:
         )
 
 
-def all_checks(host: str, model: str) -> list[Check]:
-    return [*check_ollama(host, model), check_playwright()]
+def all_checks(host: str) -> list[Check]:
+    return [*check_ollama(host), check_playwright()]

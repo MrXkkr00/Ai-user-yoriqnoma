@@ -54,7 +54,7 @@ jobs:
         run: >
           uv run --with pytest-cov pytest -m "${{ env.MARKERS }}"
           --cov=packages/core/src --cov=packages/scanner/src --cov=packages/schemas/src
-          --cov=projects --cov=runs --cov=settings_app --cov=evaluation --cov=yoriqnoma_local
+          --cov=projects --cov=runs --cov=settings_app --cov=yoriqnoma_local
           --cov-report=term:skip-covered -q
 
   # Server app: runs on a Linux server in Docker.

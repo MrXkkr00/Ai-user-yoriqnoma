@@ -2,7 +2,6 @@ from django.conf import settings
 from django.urls import path, re_path
 from django.views.static import serve
 
-from evaluation import views as eval_views
 from projects import views as project_views
 from runs import views as run_views
 from settings_app import views as settings_views
@@ -51,8 +50,4 @@ urlpatterns = [
     path("runs/<int:pk>/open-folder/", run_views.run_open_folder, name="run-open-folder"),
     path("settings/", settings_views.settings_view, name="settings"),
     path("settings/test/", settings_views.settings_test, name="settings-test"),
-    path("eval/", eval_views.eval_view, name="eval"),
-    path("eval/<int:pk>/", eval_views.eval_detail, name="eval-detail"),
-    path("eval/<int:pk>/score/", eval_views.eval_score, name="eval-score"),
-    path("eval/<int:pk>/primary/", eval_views.eval_primary, name="eval-primary"),
 ]

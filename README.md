@@ -152,7 +152,7 @@ login `manager@demo.local`, parol `Manager12345` → «Tekshirish» → «Ishga 
 ### Terminal buyruqlari
 
 ```bash
-uv run python manage.py <buyruq>    # scan | explore | write | render | run | bundle | account | cleanup | eval
+uv run python manage.py <buyruq>    # scan | explore | write | render | run | bundle | account | cleanup
 ```
 
 Masalan, kodi bor sayt uchun:
@@ -233,7 +233,7 @@ local/                    lokal dastur (alohida uv loyihasi)
   packages/scanner        kod tahlili (faqat lokalda)
   packages/core           saytni o'rganish, yozish, fayl tayyorlash, xavfsizlik
   yoriqnoma_local/        Django loyiha: sozlamalar, ishga tushirish, internet belgisi (net.py)
-  projects/ runs/ settings_app/ evaluation/    Django ilovalar
+  projects/ runs/ settings_app/    Django ilovalar
   templates/ static/      HTMX sahifalar
   ubuntu/                 Ubuntu papkasi: yuklash.sh, start.sh, yig'uvchi skriptlar
   fixtures/               sinov saytlari: demo_shop, demo_django

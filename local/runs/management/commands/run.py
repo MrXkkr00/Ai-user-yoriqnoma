@@ -20,7 +20,6 @@ class Command(BaseCommand):
         parser.add_argument(
             "--list-roles", action="store_true", help="rol variantlarini ko'rsatish"
         )
-        parser.add_argument("--model", default="")
         parser.add_argument("--formats", default="html,pdf,docx", help="+ tour, gif")
         parser.add_argument(
             "--previous", type=int, help="yangilanadigan ish raqami: changelog.md tuziladi"
@@ -53,7 +52,6 @@ class Command(BaseCommand):
                     project,
                     opts["output"],
                     role,
-                    opts["model"],
                     opts["formats"].split(","),
                     enqueue=False,
                     previous=Run.objects.filter(pk=opts["previous"]).first()

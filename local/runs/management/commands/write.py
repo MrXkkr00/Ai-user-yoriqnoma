@@ -17,12 +17,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--run", type=int, required=True)
-        parser.add_argument("--model", default="")
 
     def handle(self, *args: Any, **opts: Any) -> None:
         run = run_by_id(opts["run"])
-        if opts["model"]:
-            run.model = opts["model"]
         provider = provider_for(run)
         provider.check()
         manual = asyncio.run(

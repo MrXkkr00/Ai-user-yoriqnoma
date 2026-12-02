@@ -32,7 +32,7 @@ def test_system_status_partial(client: Client, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(
         views,
         "all_checks",
-        lambda host, model: [
+        lambda host: [
             Check("Ollama", True, "ishlayapti"),
             Check("Model", False, "«x» o'rnatilmagan", "Terminalda: ollama pull x"),
         ],
@@ -60,7 +60,6 @@ def test_settings_page(client: Client) -> None:
         "/settings/",
         {
             "ollama_host": "http://127.0.0.1:11434",
-            "ollama_model": "gemma4:26b",
             "num_ctx": "100",
             "language": "uz",
         },

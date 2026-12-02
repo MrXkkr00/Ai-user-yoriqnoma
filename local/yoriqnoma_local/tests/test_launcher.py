@@ -20,11 +20,11 @@ def recorded(monkeypatch: pytest.MonkeyPatch, settings: Any) -> dict[str, Any]:
     monkeypatch.setattr(launcher, "serve", lambda port: calls.setdefault("port", port))
     monkeypatch.setattr(launcher, "stop_dead_checks", lambda: None)
     monkeypatch.setattr(launcher, "start_worker", lambda: calls.setdefault("worker", None))
-    monkeypatch.setattr(health, "all_checks", lambda host, model: [])
+    monkeypatch.setattr(health, "all_checks", lambda host: [])
     monkeypatch.setattr(
         AppSettings,
         "load",
-        classmethod(lambda cls: SimpleNamespace(ollama_host="h", ollama_model="m")),
+        classmethod(lambda cls: SimpleNamespace(ollama_host="h")),
     )
     # ``settings`` gives the test a var/ folder of its own: a start cuts the internet there
     monkeypatch.delenv("YORIQNOMA_LOCAL_PORT", raising=False)
