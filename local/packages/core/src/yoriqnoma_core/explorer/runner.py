@@ -137,6 +137,12 @@ class Runner:
             forbidden_patterns=self._forbidden_patterns(),
             max_height=opts.max_page_height,
             ocr=OcrEngine() if opts.ocr else None,
+            text_patterns=self._text_patterns(),
+            role_patterns=[
+                glob_to_regex(p.path)
+                for p in blueprint.pages
+                if p.kind == "page" and (p.access == "guest" or self.role in p.roles)
+            ],
         )
         collections = {
             e.name + "s" if not e.name.endswith("y") else e.name[:-1] + "ies"
@@ -167,6 +173,13 @@ class Runner:
             if page.kind == "page" and page.access == "roles" and self.role not in page.roles:
                 patterns.append(glob_to_regex(page.path))
         return sorted(set(patterns))
+
+    def _text_patterns(self) -> list[str]:
+        """Links never named in the text. A page that only the site's JavaScript mentions is
+        not one of them: the account sees the link, so it is the role's own business."""
+        unclear = {glob_to_regex(r.path) for r in self.bp.excluded if r.source == "js"}
+        deny = {glob_to_regex(p) for p in self.bp.policy.deny_paths}
+        return [p for p in self._forbidden_patterns() if p not in unclear - deny]
 
     @property
     def progress_path(self) -> Path:

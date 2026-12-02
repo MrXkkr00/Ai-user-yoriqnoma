@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from yoriqnoma_schemas import BBox, Element
+
+RGB = tuple[int, int, int]
 
 PALETTE = [
     (220, 38, 38),
@@ -40,6 +44,33 @@ def blur_areas(image: Image.Image, boxes: list[BBox], scale: float) -> Image.Ima
         )
         out.paste(region, (x0, y0))
     return out
+
+
+def paint_text(
+    image: Image.Image, box: tuple[float, float, float, float], text: str, scale: float
+) -> None:
+    """Write ``text`` over a box of the image in the box's own colours (FR-E10).
+
+    For another person's value that could not be replaced in the page (text inside a
+    picture): the picture stays clear, the real value is gone.
+    """
+    x0, y0 = max(0, int(box[0] * scale)), max(0, int(box[1] * scale))
+    x1, y1 = min(image.width, int(box[2] * scale)), min(image.height, int(box[3] * scale))
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return
+    region = image.crop((x0, y0, x1, y1)).convert("RGB")
+    colours = cast(list[tuple[int, RGB]], region.getcolors(region.width * region.height) or [])
+    back = max(colours)[1]  # the most common colour is the background
+    # the ink is the colour farthest from it, if there is enough of it to be letters
+    often = [c for n, c in colours if n >= region.width * region.height / 2000]
+    ink = max(often, key=lambda c: sum(abs(a - b) for a, b in zip(c, back, strict=True)))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=back)
+    size = max(8, int((y1 - y0) * 0.62))
+    while size > 8 and draw.textlength(text, font=font(size)) > (x1 - x0) - 4 * scale:
+        size -= 1
+    y = y0 + max(0, ((y1 - y0) - int(size * 1.25)) // 2)
+    draw.text((x0 + int(4 * scale), y), text, fill=ink, font=font(size))
 
 
 def draw_som(image: Image.Image, elements: list[Element], scale: float) -> Image.Image:

@@ -176,6 +176,13 @@ def build(
     guest_open = {t for t, p in guest.pages.items() if not p.login_wall}
     walled = {t for t, p in guest.pages.items() if p.login_wall}
     member_pages = member.pages if member else {}
+    opened = sorted(guest_open | set(member_pages))
+
+    def is_opened(tpl: str) -> bool:
+        """«/lesson/:id/lecture» of the site's JavaScript is the opened «/lesson/m1-l2/lecture»."""
+        pattern = re.compile(re.sub(r":[^/]+", "[^/]+", re.escape(tpl).replace(r"\:", ":")) + "$")
+        return ":" in tpl and any(pattern.match(page) for page in opened)
+
     for tpl in sorted(set(guest.pages) | set(member_pages) | js_pages):
         if ADMIN_PATH.search(tpl) or any(_glob(tpl, d) for d in deny):
             add(tpl, "excluded", [], "adminga o'xshash yo'l (default-deny)", "discovered")
@@ -183,7 +190,7 @@ def build(
             add(tpl, "guest", [], "mehmon sifatida ochildi", "crawl:guest")
         elif tpl in member_pages:
             add(tpl, "roles", [role], f"«{role}» akkaunti bilan ochildi", f"crawl:{role}")
-        else:
+        elif not is_opened(tpl):
             add(
                 tpl, "excluded", [], "faqat JS'da ko'rindi, ochilmadi (noaniq — default-deny)", "js"
             )

@@ -20,6 +20,7 @@ from typing import Any
 from yoriqnoma_core.explorer.datagen import DataGen
 from yoriqnoma_core.safety.pii import (
     NAME_HEADERS,
+    PIIMatch,
     find_pii,
     is_pii_field,
     is_site_email,
@@ -226,6 +227,12 @@ class PrivacyLedger:
                 if kind_for_key(key) == wanted:
                     return str(record[key])
         return str(record.get("id", ""))
+
+    def replaced(self, text: str, matches: list[PIIMatch]) -> str:
+        """``text`` with other people's found values replaced by made-up ones."""
+        for m in sorted(matches, key=lambda x: x.start, reverse=True):
+            text = text[: m.start] + self.datagen.substitute(m.kind, m.value) + text[m.end :]
+        return text
 
     # --- DOM layer ------------------------------------------------------------------
 

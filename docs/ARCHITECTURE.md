@@ -248,7 +248,7 @@ class State(BaseModel):
     elements: list[Element]; aria: str
     entity: str | None = None; entity_status: str | None = None
     patched: bool = False; network: list[NetCall] = []
-    hidden: list[BBox] = []                            # FR-E10: xiralashtirilgan joylar (rolga tegishli emas yoki almashtirib bo'lmagan qiymat)
+    hidden: list[BBox] = []                            # eski versiya capture'lari uchun; yangisida doim bo'sh (xiralashtirish yo'q)
     substituted: int = 0                               # FR-E10: almashtirilgan begona qiymatlar soni (qiymatlarning o'zi saqlanmaydi)
     kept_public: int = 0                               # FR-E10: topilgan, lekin tashkilot yoki nashr zonasida bo'lgani uchun o'z holicha qoldirilganlar soni
 
@@ -407,8 +407,8 @@ Element topilmasa, flow `failed` bo'ladi va sababi yoziladi.
 - Markerlar o'qish tartibida beriladi: avval y, keyin x bo'yicha.
 - Matn uchun `page.locator("body").aria_snapshot()`.
 
-**Xiralashtirish va almashtirish (TZ FR-E10).** Skrinshot maqsadli rol akkauntida olinadi. Umumiy ma'lumotlar va test akkauntning o'z ma'lumotlari o'z holicha qoladi. Boshqa ikki holat:
-- **Rolga tegishli bo'lmagan element** — `PolicyEngine` taqiqlagan yoki blueprint bo'yicha boshqa rol yoki `excluded` route'ga olib boradigan havola va bloklar (masalan, ekranda ko'rinib qolgan "Admin panel"). Ular `State.hidden` ga yoziladi, rasmda xiralashtiriladi va matnga kirmaydi.
+**Almashtirish (TZ FR-E10; xiralashtirish yo'q).** Skrinshot maqsadli rol akkauntida olinadi. Umumiy ma'lumotlar va test akkauntning o'z ma'lumotlari o'z holicha qoladi. Boshqa ikki holat:
+- **Rolga tegishli bo'lmagan element** — `PolicyEngine` taqiqlagan yoki blueprint bo'yicha boshqa rol yoki `excluded` route'ga olib boradigan havola va bloklar (masalan, ekranda ko'rinib qolgan "Admin panel"). Ular rasmda o'z holicha qoladi, lekin elementlar ro'yxatiga va matnga kirmaydi (`Capturer.text_patterns`). Faqat JS'da ko'ringan (`source="js"`) sahifalarga havola bunga kirmaydi: akkaunt uni ko'radi.
 - **Begona shaxs ma'lumoti** — `explorer/pseudonymize.py` uni skrinshotdan oldin to'qima qiymat bilan almashtiradi:
   0. **Zona.** `explorer/zones.py` har bir topilgan qiymatning DOM'dagi joyiga qarab zonasini aniqlaydi (TZ FR-E10), birinchi mos kelgani olinadi:
      - `own` — test akkauntning o'z obyekti (`own_objects`, `test_values`) → o'z holicha;
@@ -420,9 +420,9 @@ Element topilmasa, flow `failed` bo'ladi va sababi yoziladi.
      `org` va `editorial` qiymatlari `CaptureRun.public_values` ga, soni `State.kept_public` ga yoziladi.
   1. **Tarmoq darajasi.** Saytning o'z API'si qaytargan JSON javoblar `route.fetch()` → o'zgartirish → `route.fulfill()` orqali o'tadi (`patching` bilan bir xil mexanizm). `Entity.pii_fields` dagi va nomidan aniqlangan (`name`, `full_name`, `email`, `phone`, `address`, `card`, `passport`, `avatar`...) maydonlar, agar obyekt test akkauntniki bo'lmasa (`owner_field`, `own_objects`, `test_values` bo'yicha) va obyekt nashr yoki tashkilot obyekti bo'lmasa, `datagen` qiymatlariga almashtiriladi. Foydalanuvchi kontenti obyektlarida matn maydonlari (`text`, `body`, `comment`...) ham to'qima matnga almashtiriladi.
   2. **DOM darajasi** (server-rendered saytlar va qolganlar uchun). Skrinshotdan oldin `pii.find_pii` matn tugunlari va maydon qiymatlarida `test_values` da yo'q qiymatlarni topadi. Ismlar tuzilmadan ham topiladi: muallif elementlari, jadvalning ism ustunlari (sarlavhasi «Ism», «F.I.Sh», «Mijoz», «ФИО», «Name»...), `itemtype=Person` ichidagi `itemprop=name`. Zona `user_content` yoki `other` bo'lsa, qiymat JS bilan to'qima qiymatga almashtiriladi. Begona odamning profil rasmi neytral avatar bilan almashtiriladi.
-  3. **Rasm ichidagi matn.** `explorer/ocr.py` (RapidOCR, `rapidocr-onnxruntime`, Apache 2.0, offline, CPU) skrinshotdagi har bir rasm, canvas, fon rasmi va video kadri (≥ 48×16 px) ichidagi matnni o'qiydi; natija rasm xeshi bo'yicha keshlanadi. OCR matnida `pii.find_pii` ishlaydi, qaror rasm turgan zonaga qarab qabul qilinadi. `user_content` yoki `other` zonasida topilgan matn joyi xiralashtiriladi va `State.hidden` ga sababi bilan yoziladi.
-  4. **Zaxira.** Boshqa yo'l bilan almashtirib bo'lmagan qiymat (canvas, PDF ko'rinishi) xiralashtiriladi va `State.hidden` ga yoziladi; sabab hisobotga tushadi.
-  5. **Yakuniy tekshiruv.** Skrinshotdan keyin aria va element nomlarida `pii.find_pii` qayta ishlaydi; `test_values` va `public_values` dan boshqa topilma bo'lsa, `mask_text` qilinadi va holat hisobotda belgilanadi.
+  3. **Rasm ichidagi matn.** `explorer/ocr.py` (RapidOCR, `rapidocr-onnxruntime`, Apache 2.0, offline, CPU) skrinshotdagi har bir rasm, canvas, fon rasmi va video kadri (≥ 48×16 px) ichidagi matnni o'qiydi; natija rasm xeshi bo'yicha keshlanadi. OCR matnida `pii.find_pii` ishlaydi, qaror rasm turgan zonaga qarab qabul qilinadi. `user_content` yoki `other` zonasida topilgan qator ustiga `som.paint_text` to'qima qiymatni o'sha fon va harf rangida yozadi (`privacy` da `<zona>:painted`).
+  4. **Zaxira.** Sahifada almashmay qolgan qiymat ustiga ham `som.paint_text` yozadi.
+  5. **Yakuniy tekshiruv.** Skrinshotdan keyin aria va element nomlarida `pii.find_pii` qayta ishlaydi; `test_values` va `public_values` dan boshqa topilma bo'lsa, u ham to'qima qiymatga almashtiriladi.
 
 **To'qima qiymatni hisoblash** (`datagen.substitute`). Jadval saqlanmaydi: qiymat har safar qayta hisoblanadi.
 - `seed = HMAC-SHA256(pseudonym_key, run_id + kind + normalize(real))`. Bir xil haqiqiy qiymat bitta ish ichida, to'xtab qayta boshlanganda ham, doim bitta to'qima qiymat beradi. Boshqa ishda boshqa qiymat chiqadi, shuning uchun ishlarni bir-biriga bog'lab bo'lmaydi.
@@ -438,7 +438,7 @@ Element topilmasa, flow `failed` bo'ladi va sababi yoziladi.
 - **HTML** Jinja2 orqali yaratiladi.
 - **PDF** shu HTML'dan olinadi: `page.pdf(format="A4", display_header_footer=True)`.
 - **DOCX** python-docx bilan alohida quriladi.
-- Rasmlarda faqat `State.hidden` joylari xiralashtiriladi (TZ FR-E10); spotlight atrofni biroz qorong'ilashtiradi, lekin o'qiladigan qoldiradi.
+- Rasmlar xiralashtirilmaydi (TZ FR-E10; `State.hidden` faqat eski versiya capture'larida bor); spotlight atrofni biroz qorong'ilashtiradi, lekin o'qiladigan qoldiradi.
 
 ## 5. Ishlash papkasi
 
@@ -748,7 +748,7 @@ Seed'da `manager` va `courier` test akkauntlari bor: ular sayt egasi beradigan a
 **FR-E10 ni sinash uchun ma'lumotlar** (har biri natijada qanday chiqishi kerakligi bilan):
 - footer'da do'konning o'z aloqa ma'lumotlari: `info@demo-shop.uz`, `+998 71 200-00-00` — tashkilot zonasi, o'z holicha qoladi;
 - `/catalog/:id` da seed mijozlarining sharhlari (ism, matn) — foydalanuvchi kontenti, almashtiriladi;
-- boshqa mijoz buyurtmasiga ilova qilingan rasm (yetkazish varaqasi: ichida ism va telefon) — menejer ko'radi, OCR bilan topilib xiralashtiriladi.
+- boshqa mijoz buyurtmasiga ilova qilingan rasm (yetkazish varaqasi: ichida ism va telefon) — menejer ko'radi, OCR bilan topilib ustiga to'qima qiymat yoziladi.
 
 **Foydalanuvchi qismi:**
 - **Ochiq sahifalar:** `/`, `/catalog`, `/catalog/:id` (mahsulot sharhlari bilan; sharh yozish — kirgan mijoz uchun)
@@ -821,7 +821,7 @@ Lokal dastur (F0–F4, T00–T20, T29, T30) va server dastur (F5–F6, T21–T28
 
 **Renderer:** rasmlar 2x (retina, `device_scale_factor=2.0`), PNG + WebP. Qidiruv indeksi `search_index.json` va `file://` da ishlashi uchun `search_index.js`.
 
-**Lokal dastur:** boshqaruv buyruqlari `runs/management/commands/` da (qo'shimcha `account` buyrug'i — test akkaunt qo'shish) va `evaluation/management/commands/eval.py`. Statik fayllar waitress orqali Django'ning o'zidan beriladi (`var/static`, faqat 127.0.0.1). Pipeline Huey thread'ida `asyncio.run` bilan, ORM chaqiruvlari alohida DB thread'ida. Oltin to'plam: `local/tests/golden/` — 25 holat (24 tasi demo_shop, 1 tasi demo_django). OCR modeli lotin: kirill matni buzilib o'qiladi («MBaHOB»), shuning uchun begona zonadagi rasmda bunday yoki kirill qatori ism bo'lishi mumkin deb xiralashtiriladi (default-deny, `ocr.unreadable`).
+**Lokal dastur:** boshqaruv buyruqlari `runs/management/commands/` da (qo'shimcha `account` buyrug'i — test akkaunt qo'shish) va `evaluation/management/commands/eval.py`. Statik fayllar waitress orqali Django'ning o'zidan beriladi (`var/static`, faqat 127.0.0.1). Pipeline Huey thread'ida `asyncio.run` bilan, ORM chaqiruvlari alohida DB thread'ida. Oltin to'plam: `local/tests/golden/` — 25 holat (24 tasi demo_shop, 1 tasi demo_django). OCR modeli lotin: kirill matni buzilib o'qiladi («MBaHOB»), shuning uchun begona zonadagi rasmda bunday yoki kirill qatori ism bo'lishi mumkin deb to'qima qiymatga almashtiriladi (default-deny, `ocr.unreadable`; «JavaScript», «TypeError» kabi so'zlar bunga kirmaydi).
 
 **Core (server uchun):** `ExploreOptions.passive` — tasdiqlanmagan domen (SEC-9): faqat mehmon flow'lari, ular ham faqat o'qiydigan qadamlar bilan (`goto`, `click`, `expect_*`); `PolicyEngine(passive=True)` GET'dan boshqa so'rovni bloklaydi; yamalgan statuslar va login yo'q. `url_guard.HostGuard` — brauzerning har bir so'rovi hostini (redirect, boshqa domendagi resurs, websocket) qayta tekshiradi, DNS javoblari 60 soniya keshlanadi; `Firewall(guard=...)` bilan lokalda ham ishlaydi (lokalda `allow_private=True`, lekin metadata va link-local baribir yopiq).
 

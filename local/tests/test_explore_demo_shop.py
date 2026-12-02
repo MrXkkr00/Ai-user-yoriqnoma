@@ -143,11 +143,23 @@ def test_reviews_are_replaced_for_the_customer(runs: dict[str, tuple[Path, Captu
     assert any(s.substituted > 0 for s in product_states)
 
 
-def test_manager_sees_slip_blurred_by_ocr(runs: dict[str, tuple[Path, CaptureRun]]) -> None:
-    _, cap = runs["manager"]
-    reasons = [h.reason for s in cap.states for h in s.hidden]
+def test_slip_picture_shows_made_up_data_and_nothing_is_blurred(
+    runs: dict[str, tuple[Path, CaptureRun]],
+) -> None:
+    from PIL import Image
 
-    assert any("OCR" in r for r in reasons), reasons
+    from yoriqnoma_core.explorer.ocr import OcrEngine
+
+    run_dir, cap = runs["manager"]
+    painted = [s for s in cap.states if any(k.endswith(":painted") for k in s.privacy)]
+    assert painted, [s.privacy for s in cap.states]
+    engine = OcrEngine()
+    for state in painted:  # what a reader of the manual can read in the picture
+        with Image.open(run_dir / "capture" / state.images["clean"]) as image:
+            text = " ".join(line.text for line in engine.read(image)).replace(" ", "")
+        assert not [v for v in SEED_VALUES if v.replace(" ", "") in text]
+    for _, capture in runs.values():
+        assert all(not s.hidden for s in capture.states)
     assert any(s.trigger and not s.flow_id for s in cap.states)  # foreign record detail
 
 

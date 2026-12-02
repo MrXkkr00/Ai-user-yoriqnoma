@@ -1,8 +1,8 @@
 """Manual images (TZ FR-R1), drawn separately from the model's SoM image.
 
 Crop around the step's target with context, a soft spotlight (the rest stays readable),
-a numbered circle and an arrow. Blur only where the capture marked hidden areas
-(FR-E10; the capture image is already blurred there, this is a second safety net).
+a numbered circle and an arrow. Nothing is blurred; only captures of older versions mark
+hidden areas (``State.hidden``), and those stay hidden.
 Patched states get a «Namuna ko'rinish» label.
 """
 

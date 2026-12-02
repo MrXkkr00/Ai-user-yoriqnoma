@@ -195,7 +195,7 @@ def test_discovered_blueprint_is_default_deny() -> None:
         self_signup=True,
         guest=guest,
         member=member,
-        js_pages={"/app/secret", "/admin/users"},
+        js_pages={"/app/secret", "/admin/users", "/app/orders/:tab"},
         auth=auth,
         signup_choices=["Xaridor"],
         agent_flows=[],
@@ -209,6 +209,7 @@ def test_discovered_blueprint_is_default_deny() -> None:
     assert access["/catalog"] == "guest" and access["/app/orders"] == "roles"
     excluded = {p.path for p in bp.excluded}
     assert {"/admin", "/admin/users", "/app/secret"} <= excluded  # admin and JS-only pages
+    assert "/app/orders/:tab" not in excluded  # the role opened it as /app/orders/new
     roles = {r.id: r.kind for r in bp.roles}
     assert (
         roles["admin"] == "excluded" and roles["customer"] == "role" and roles["xaridor"] == "role"

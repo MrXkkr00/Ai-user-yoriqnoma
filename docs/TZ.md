@@ -177,14 +177,14 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - obyekt statusi;
   - tarmoq so'rovlari: metod, yo'l shabloni, status kodi. **So'rov tanasi yozilmaydi.**
   - **Rasm faqat to'liq yuklangan sahifadan olinadi**: so'rovlar javobi kelgan, «Yuklanmoqda…» yozuvi yo'q, rasm va shriftlar yuklangan, mazmun o'zgarmay turibdi (ko'pi bilan 20 s kutiladi). Yuklanmasa, sahifa bir marta qayta ochiladi; baribir yuklanmasa, rasm olinmaydi va flow «sahifa to'liq yuklanmadi» sababi bilan `failed` bo'ladi.
-- **FR-E10. Xiralashtirish va almashtirish.** Skrinshotlar maqsadli rolning o'z akkaunti bilan olinadi. Yo'riqnomaga uch xil narsa uch xil yo'l bilan kiradi:
-  - **o'z holicha ko'rsatiladi** (xiralashtirilmaydi va almashtirilmaydi):
+- **FR-E10. Almashtirish (xiralashtirish yo'q).** Skrinshotlar maqsadli rolning o'z akkaunti bilan olinadi va **hech qayeri xiralashtirilmaydi**: shu login nimani ko'rsa, rasmda hammasi aniq turadi. Yo'riqnomaga ikki xil narsa ikki xil yo'l bilan kiradi:
+  - **o'z holicha ko'rsatiladi** (almashtirilmaydi):
     - umumiy ma'lumotlar: sahifalar, menyular, tugmalar, matnlar, katalog, narxlar, ro'yxat va jadvallarning tuzilishi;
     - tashkilot ma'lumotlari: sayt nomi, sayt domenidagi email (masalan, `info@kun.uz`), rasmiy telefon, manzil, rekvizitlar;
     - nashr kontenti: sayt o'zi e'lon qilgan maqola va yangiliklar — matni, rasmlari, muallif imzosi — hamda reklama. Ularning ichidagi ism, telefon va email ham o'z holicha qoladi;
     - rolning test akkaunti kirganda ochiladigan o'z ma'lumotlari: o'z profili, o'zi yaratgan obyektlar;
   - **almashtiriladi:** begona shaxs ma'lumotlari — rol ularni ko'ra olsa ham (masalan, menejer ko'radigan mijozlarning ismi, telefoni, manzili). Ular rasmda ham, matnda ham FR-E4 generatori yaratgan, mavjud bo'lmagan test ma'lumotlari bilan almashtiriladi. Atrofi (jadval, ustunlar, status, tugmalar) aniq qoladi, xiralashtirish yo'q. Foydalanuvchi kontentida (boshqa odamning izohi, sharhi, xabari) muallif ismi va avatari bilan birga matnning o'zi ham to'qima matnga almashtiriladi, chunki uning ichida ism yoki telefon bo'lishi mumkin;
-  - **xiralashtiriladi va matnga kirmaydi:** shu rolga tegishli bo'lmagan yoki u foydalana olmaydigan narsa (masalan, ekranda ko'rinib qolgan admin havolasi yoki boshqa rolning bo'limi).
+  - **rasmda turadi, lekin matnga kirmaydi:** ekranda ko'rinib turgan admin havolasi yoki boshqa rolning bo'limi. Akkaunt ko'radigan qolgan havolalar (shu jumladan, faqat sayt JavaScript'ida tilga olingan va razvedkada ochilmagan sahifalarniki) matnga ham kiradi.
 
   **Zona bo'yicha qaror.** Vosita avval shaxsga oid qiymatlarni topadi, keyin har birini u turgan zonaga qarab hal qiladi.
   - Qidiriladigan qiymatlar: email, telefon, karta raqami, pasport, JSHSHIR, manzil va ism. Ism faqat «Ism» yoki «F.I.Sh» yorlig'i yonidan emas, sahifa tuzilmasidan ham topiladi: muallif havolasi va imzosi (`/author/`, `rel=author`, `itemprop=author`), jadvalning «Ism», «F.I.Sh», «Mijoz» kabi ustunlari, `Person` belgisi, `Entity.pii_fields` maydonlari.
@@ -197,10 +197,10 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   Qo'shimcha qoidalar:
   - **barqaror almashtirish:** to'qima qiymat haqiqiy qiymatdan maxfiy kalit va ish id'si bilan hisoblanadi (HMAC). Bir xil haqiqiy qiymat ish davomida, ish to'xtab qayta boshlanganda ham, doim bir xil to'qima qiymat beradi, shuning uchun ro'yxat va tafsilot sahifalari bir-biriga mos keladi. Almashtirish jadvali kerak emas va saqlanmaydi. Bitta yozuvdagi (JSON obyekt, jadval qatori, kartochka) ism, telefon va email bitta to'qima odamdan olinadi. Kalit: lokalda `var/pseudonym.key`, serverda `YORIQNOMA_PSEUDONYM_KEY`; u capture, bundle, log va yo'riqnomaga tushmaydi;
   - begona haqiqiy qiymat faqat xotirada turadi; `capture.json`, rasmlar, loglar, `bundle.zip` va yo'riqnomaga yozilmaydi;
-  - **rasm ichidagi matn** (rasm, canvas, fon rasmi, video kadri) OCR bilan o'qiladi va yuqoridagi zona qoidasi bo'yicha hal qilinadi. Begona yoki noaniq zonada uni almashtirib bo'lmaydi, shuning uchun faqat shu matn joyi xiralashtiriladi va hisobotga sababi bilan yoziladi. Begona odamning surati (profil rasmi, hujjat skani) neytral rasm bilan almashtiriladi;
+  - **rasm ichidagi matn** (rasm, canvas, fon rasmi, video kadri) OCR bilan o'qiladi va yuqoridagi zona qoidasi bo'yicha hal qilinadi. Begona yoki noaniq zonada shu qator ustiga o'sha fon va rangda to'qima qiymat yoziladi (xiralashtirilmaydi). Begona odamning surati (profil rasmi, hujjat skani) neytral rasm bilan almashtiriladi;
   - noaniq qiymat (begonami, o'zinikimi yoki umumiymi — aniqlab bo'lmasa) begona deb hisoblanadi (default-deny);
   - umumiy deb qoldirilgan qiymatlar (tashkilot va nashr) `CaptureRun.public_values` ga yoziladi: yakuniy tekshiruv va LLM matnini tekshirish ularni begona deb hisoblamaydi;
-  - hisobotda har bir holat uchun topilgan, o'z holicha qoldirilgan, almashtirilgan va xiralashtirilgan qiymatlar soni zonasi bilan ko'rsatiladi (begona qiymatlarning o'zisiz);
+  - hisobotda har bir holat uchun topilgan, o'z holicha qoldirilgan va almashtirilgan (shu jumladan, rasm ustiga yozilgan) qiymatlar soni zonasi bilan ko'rsatiladi (begona qiymatlarning o'zisiz);
   - egasi bergan test akkauntning o'z ma'lumotlari o'z holicha ko'rsatiladi, shuning uchun test akkauntga haqiqiy odamning ma'lumotlarini yozmaslik kerak (bu ogohlantirish akkaunt formasida ko'rsatiladi).
 - **FR-E11. Chiqish:** `capture/` papkasi (`capture.json` + `images/`) va `bundle.zip`.
 - **FR-E12. Davom ettirish (resume).** To'xtab qolgan ish bajarilgan flow'larni qayta bajarmaydi.
@@ -248,7 +248,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - spotlight;
   - raqamli belgilar;
   - strelka;
-  - xiralashtirish faqat FR-E10 bo'yicha: maqsadli rol ko'radigan narsa aniq qoladi.
+  - xiralashtirish yo'q (FR-E10): akkaunt ko'radigan hamma narsa aniq qoladi.
 - **FR-R2. HTML.** Offline ishlaydigan bitta papkali sayt: mundarija va lokal qidiruv (JS indeks).
 - **FR-R3. PDF.** Playwright `page.pdf()` orqali: A4, sahifa raqamlari. WeasyPrint ishlatilmaydi, chunki Windows'da GTK talab qiladi.
 - **FR-R4. DOCX.** python-docx orqali: sarlavha uslublari, rasmlar va izohlar, mundarija maydoni.
@@ -331,7 +331,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Holat `var/internet.on` faylida (fayl yo'q — uzilgan); veb-server, worker va ishlayotgan ish o'zgarishni darhol ko'radi.
   - Uzilganda brauzerning har bir so'rovi `url_guard` da, dasturning o'z ulanishlari audit hook'da to'xtatiladi; service worker'lar o'chiq; internetdagi Ollama ham rad etiladi.
   - Internetdagi sayt uchun «Tekshirish» yoki «Ishga tushirish» bosilsa, ish boshlanmaydi va nima qilish kerakligi aytiladi.
-- **FR-L15. Ubuntu papkasi (`Ubuntulinux/`).** Lokal dasturning Ubuntu 22.04+ (x86_64) uchun nusxasi: `yuklash.sh` (bir marta), `start.sh` (har safar), `dastur/`, `packets/`. O'rnatish internetsiz va sudo'siz: Python, kutubxonalar, brauzer, tizim kutubxonalari, shriftlar, Ollama va model `packets/` dan olinadi; tizimga hech narsa yozilmaydi. Papka git'da yo'q; uni `local/ubuntu/yigish.py` yig'adi. Foydalanuvchi ma'lumoti (`var`) va kalitlar unga ko'chirilmaydi.
+- **FR-L15. Ubuntu papkasi (`Ubuntulinux/`).** Lokal dasturning Ubuntu 22.04+ (x86_64) uchun nusxasi: `yuklash.sh` (bir marta), `start.sh` (har safar), `dastur/`, `packets/`. O'rnatish internetsiz va sudo'siz: Python, kutubxonalar, brauzer, tizim kutubxonalari, shriftlar, Ollama va model `packets/` dan olinadi; tizimga hech narsa yozilmaydi. Papka git'da bor, lekin `packets/` fayllarining o'zi yo'q (20 GB): o'rnida nomlari yozilgan `packets/ROYXAT.txt` turadi. Papkani `local/ubuntu/yigish.py` yig'adi va yangilaydi; `dastur/` lokal kodning aynan nusxasi (`local/tests/test_ubuntu_copy.py`). Foydalanuvchi ma'lumoti (`var`) va kalitlar unga ko'chirilmaydi.
 - **FR-L12. `eval` — modellarni solishtirish.** Oltin to'plamda ikki modelni solishtiradi:
   - sxema xatolari;
   - marker xatolari;
@@ -517,9 +517,9 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - qamrov ≥ 90%;
   - marker xatolari 0 ta;
   - natijada begona shaxslarning haqiqiy ma'lumotlari topilmaydi (regex skaner bilan; test ma'lumotlari va `public_values` bundan mustasno). demo_shop'da: menejer yo'riqnomasi, `capture.json` va `bundle.zip` ichida seed'dagi boshqa mijozning ismi, emaili va telefoni yo'q, ularning o'rnida to'qima qiymatlar turadi;
-  - demo_shop'da: footer'dagi do'konning o'z emaili va telefoni o'z holicha qoladi; mahsulot sahifasidagi boshqa mijozlar sharhlari (ism va matn) to'qima qiymatlar bilan almashtiriladi; boshqa mijoz buyurtmasiga ilova qilingan rasm ichidagi ism va telefon (OCR) xiralashtiriladi;
+  - demo_shop'da: footer'dagi do'konning o'z emaili va telefoni o'z holicha qoladi; mahsulot sahifasidagi boshqa mijozlar sharhlari (ism va matn) to'qima qiymatlar bilan almashtiriladi; boshqa mijoz buyurtmasiga ilova qilingan rasm ichidagi ism va telefon (OCR) ustiga to'qima qiymat yoziladi;
   - ish o'rtada to'xtatilib qayta boshlansa, to'qima qiymatlar o'zgarmaydi;
-  - maqsadli rol ko'radigan elementlar xiralashtirilmagan, boshqa rol va admin elementlari matnda yo'q.
+  - rasmlarda xiralashtirilgan joy yo'q (`State.hidden` bo'sh), boshqa rol va admin elementlari matnda yo'q.
 - **QM-4. Lokal dastur:**
   - UI orqali rol variantlari chiqadi va tanlangan rol uchun "To'liq yo'riqnoma" Ollama bilan internetsiz boshidan oxirigacha ishlaydi;
   - "Blueprint" va "Bundle" natijalari server sxemasidan o'tadi;

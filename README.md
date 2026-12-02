@@ -74,8 +74,10 @@ Dastur faqat serverning o'zida ochiladi. O'z kompyuteringizdan kirish:
 ssh -L 8765:127.0.0.1:8765 USER@SERVER_IP
 ```
 
-Papka hajmi katta bo'lgani uchun GitHub'da yo'q. Uni `python local/ubuntu/yigish.py` yig'adi;
-qisqa ko'rsatma: [local/ubuntu/OQING.txt](local/ubuntu/OQING.txt).
+GitHub'dagi [Ubuntulinux](Ubuntulinux/) papkasida dastur kodi va skriptlar bor, `packets` ichidagi
+katta fayllar yo'q: ularning [ro'yxati](Ubuntulinux/packets/ROYXAT.txt) turadi. Serverga papkani
+`packets` to'liq turgan kompyuterdan ko'chiring. Kod o'zgarsa, papkani `python local/ubuntu/yigish.py`
+yangilaydi. Qisqa ko'rsatma: [OQING.txt](Ubuntulinux/OQING.txt).
 
 ### Internetdan uzish
 
@@ -129,6 +131,7 @@ Natija turlari:
 - **Bir xil vazifa bir marta yoziladi**, manzili yoki nomi boshqacha bo'lsa ham. Aniq dalil
   bo'lmasa, vazifalar birlashtirilmaydi.
 - **Rasm faqat to'liq yuklangan sahifadan olinadi.**
+- **Rasmda xiralashtirilgan joy yo'q:** shu login nimani ko'rsa, hammasi aniq turadi.
 - Xato sahifalar (404, 403) kirmaydi. Chiqarib tashlangan har narsa sababi bilan
   `coverage_report.html` ga yoziladi.
 - PDF ko'pi bilan 60 varoq, PPTX ko'pi bilan 100 slayd.
@@ -240,6 +243,7 @@ server/                   server dastur (alohida uv loyihasi)
   yoriqnoma_server/       Django loyiha: sozlamalar, celery
   accounts/ domains/ jobs/ scout/ security/ api/    Django ilovalar
   docker/                 Dockerfile'lar, compose.yml, Caddyfile, env shablonlari
+Ubuntulinux/              Ubuntu serverga tashlanadigan papka (packets fayllari git'da yo'q)
 packets/lokal/            Windows'ga internetsiz o'rnatish skriptlari (katta fayllar git'da yo'q)
 docs/                     TZ, arxitektura, vazifalar, DEPLOY.md, sxemalar
 ```

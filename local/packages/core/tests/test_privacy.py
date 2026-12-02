@@ -182,7 +182,7 @@ def test_dom_decisions_by_zone() -> None:
     assert decision.counts["org:kept"] == 2 and decision.counts["editorial:kept"] == 1
 
 
-def test_ocr_unreadable_cyrillic_is_blurred_in_foreign_zones() -> None:
+def test_ocr_unreadable_cyrillic_is_replaced_in_foreign_zones() -> None:
     """«Иванов Сергей» read by the Latin OCR model as "MBaHOB CepreN": default-deny."""
     from PIL import Image
 
@@ -190,6 +190,7 @@ def test_ocr_unreadable_cyrillic_is_blurred_in_foreign_zones() -> None:
 
     assert unreadable("MBaHOB CepreN") and unreadable("Иванов")
     assert not unreadable("Yetkazish varaqasi") and not unreadable("iOS 17") and not unreadable("")
+    assert not unreadable("JavaScript va TypeError")  # names of things, not misread Cyrillic
 
     class FakeEngine(OcrEngine):
         def read(self, image: Image.Image) -> list[OcrLine]:
@@ -200,10 +201,12 @@ def test_ocr_unreadable_cyrillic_is_blurred_in_foreign_zones() -> None:
 
     shot = Image.new("RGB", (400, 300), "white")
     boxes = [{"x": 10, "y": 10, "w": 100, "h": 60, "zone": z} for z in ("other", "editorial")]
-    hits, lines = check_images(FakeEngine(), shot, boxes, 1.0, set(), lambda _e: False)
+    hits, lines = check_images(
+        FakeEngine(), shot, boxes, 1.0, set(), lambda _e: False, lambda kind, real: f"<{kind}>"
+    )
 
     assert lines == 4
-    assert [(h.zone, h.decision) for h in hits] == [("other", "blurred")]
+    assert [(h.zone, h.decision, h.text) for h in hits] == [("other", "replaced", "<name>")]
     assert hits[0].kind == "o'qib bo'lmaydigan matn" and hits[0].value is None
 
 
@@ -302,3 +305,74 @@ def test_bundle_has_only_allowed_files_and_rejects_zip_slip(tmp_path: Path) -> N
         zf.writestr("../../escape.json", "{}")
     with pytest.raises(ValueError, match="xavfli"):
         verify_bundle(evil)
+
+
+def test_ocr_value_is_replaced_and_the_rest_of_the_line_stays() -> None:
+    from PIL import Image
+
+    from yoriqnoma_core.explorer.ocr import OcrEngine, OcrLine, check_images
+
+    class FakeEngine(OcrEngine):
+        def read(self, image: Image.Image) -> list[OcrLine]:
+            return [OcrLine("Tel: +998 90 765 43 21 uyda", (0, 0, 80, 10), 0.9)]
+
+    shot = Image.new("RGB", (400, 300), "white")
+    boxes = [{"x": 10, "y": 10, "w": 100, "h": 60, "zone": z} for z in ("other", "org")]
+    hits, _ = check_images(
+        FakeEngine(), shot, boxes, 1.0, set(), lambda _e: False, lambda kind, real: "+998 00"
+    )
+    assert [(h.zone, h.decision) for h in hits] == [("other", "replaced"), ("org", "kept")]
+    assert hits[0].text == "Tel: +998 00 uyda" and hits[0].value is None
+
+
+def test_painted_text_is_clear_and_the_old_one_is_gone() -> None:
+    from PIL import Image, ImageDraw
+
+    from yoriqnoma_core.explorer.som import font, paint_text
+
+    image = Image.new("RGB", (400, 100), (250, 250, 250))
+    ImageDraw.Draw(image).text((20, 30), "Dilnoza Karimova", fill=(20, 40, 120), font=font(22))
+    before = image.copy()
+    paint_text(image, (10, 25, 260, 65), "Aziz", 1.0)
+    assert image.getpixel((200, 45)) == (250, 250, 250)  # the old letters are gone
+    changed = image.crop((10, 25, 120, 65))
+    assert (20, 40, 120) in {c for _, c in changed.getcolors(9999) or []}  # same ink, sharp
+    assert image.crop((0, 70, 400, 100)).tobytes() == before.crop((0, 70, 400, 100)).tobytes()
+
+
+async def test_picture_shows_all_the_account_sees(tmp_path: Path) -> None:
+    """A link the rules call foreign is not blurred; only an admin link stays out of the text."""
+    from PIL import Image
+    from playwright.async_api import async_playwright
+
+    from yoriqnoma_core.explorer.capture import Capturer
+    from yoriqnoma_core.safety.policy_engine import glob_to_regex
+
+    html = """<body style="margin:0;background:#fff;font:20px sans-serif">
+      <a href="/lesson/7/practice" style="display:block">Amaliy topshiriqlar</a>
+      <a href="/admin" style="display:block">O'qituvchi kirishi</a><p>Dars</p></body>"""
+    patterns = [glob_to_regex(p) for p in ("/lesson/:id/practice", "/admin*")]
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page(viewport={"width": 600, "height": 300})
+        await page.route("**/*", lambda r: r.fulfill(body=html, content_type="text/html"))
+        await page.goto("http://site.test/")
+        plain = await page.screenshot(
+            full_page=True, clip={"x": 0, "y": 0, "width": 600, "height": 300}
+        )
+        capturer = Capturer(
+            tmp_path,
+            ledger(),
+            patterns,
+            2000,
+            None,
+            text_patterns=[glob_to_regex("/admin*")],
+        )
+        state = await capturer.snapshot(page, account="A", network=[])
+        await browser.close()
+    assert state.hidden == []
+    assert [e.name for e in state.elements] == ["Amaliy topshiriqlar"]
+    import io
+
+    clean = Image.open(tmp_path / "capture" / state.images["clean"]).convert("RGB")
+    assert clean.tobytes() == Image.open(io.BytesIO(plain)).convert("RGB").tobytes()

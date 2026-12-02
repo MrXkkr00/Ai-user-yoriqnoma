@@ -1,6 +1,6 @@
 """Animated GIF per manual article (T30): the article's step images, one after another.
 
-Frames are the manual's own step images (already annotated, blurred where FR-E10 says),
+Frames are the manual's own step images (already annotated),
 scaled to one width and padded to one height, with the step number in the corner.
 """
 
