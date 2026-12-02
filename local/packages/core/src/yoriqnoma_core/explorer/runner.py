@@ -39,6 +39,7 @@ from yoriqnoma_core.explorer.options import (
 )
 from yoriqnoma_core.explorer.privilege import PrivilegedAccountError, privilege_check
 from yoriqnoma_core.explorer.pseudonymize import PrivacyLedger, ugc_text_headers
+from yoriqnoma_core.explorer.ready import PageNotReady
 from yoriqnoma_core.explorer.session import AccountContext, BrowserSession, path_template
 from yoriqnoma_core.explorer.steps import (
     StepContext,
@@ -495,6 +496,8 @@ class Runner:
                 step_index=index,
                 entity=flow.entity,
                 entity_status=status,
+                strict=flow.action not in {"login", "register", "verify_email"},
+                reload=flow.action == "view" and prev_action in {"goto", "expect_url"},
             )
             acc.network.clear()
             states.append(state.id)
@@ -520,7 +523,10 @@ class Runner:
                     await asyncio.sleep(self.opts.step_delay_ms / 1000)
             await snap(len(flow.steps))
         except StoppedAtConfirm as exc:
-            await snap(len(flow.steps) - 1)
+            try:
+                await snap(len(flow.steps) - 1)
+            except PageNotReady as not_ready:
+                self.notes.append(f"{flow.id}: tasdiqlash oynasi rasmi olinmadi: {not_ready}")
             page.remove_listener("response", on_response)
             return result(
                 "verified",
@@ -528,6 +534,9 @@ class Runner:
                 states,
                 stopped=True,
             )
+        except PageNotReady as exc:
+            page.remove_listener("response", on_response)
+            return result("failed", str(exc), states)
         except StepFailed as exc:
             page.remove_listener("response", on_response)
             try:
@@ -621,6 +630,7 @@ class Runner:
                         entity_status=value,
                         patched=True,
                         trigger=f"status={value}",
+                        strict=True,
                     )
                 except PlaywrightError as exc:
                     self.notes.append(f"yamalgan status {value} olinmadi: {exc}")
@@ -691,6 +701,7 @@ class Runner:
                         network=acc.network,
                         parent_id=parent,
                         trigger=name,
+                        strict=True,
                     )
                     if state.hash in seen:
                         self.capturer.states.pop()
@@ -759,6 +770,7 @@ class Runner:
                             network=acc.network,
                             parent_id=parent,
                             trigger=link["name"] or link["href"],
+                            strict=True,
                         )
                         row_visits += 1
                         opened += 1

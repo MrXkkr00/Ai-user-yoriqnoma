@@ -1,0 +1,143 @@
+"""Fully loaded pages only (TZ FR-E9) and one article for one function (TZ FR-W8)."""
+
+from __future__ import annotations
+
+from playwright.async_api import Page, Route, async_playwright
+
+from yoriqnoma_core.discovery.urls import family_of
+from yoriqnoma_core.explorer.ready import LOADING_TEXT, track, wait_ready
+from yoriqnoma_core.writer.duplicates import common_elements, group, screen_of
+from yoriqnoma_schemas import BBox, Element, Flow, State, Step, Target
+
+# a site that routes in the fragment and loads each page's data after the change
+SPA = """<body><main id=m>Bosh</main><script>
+onhashchange = async () => {
+  m.textContent = 'Masala yuklanmoqda…';
+  if (location.hash == '#/never') return;
+  m.textContent = await (await fetch('/api/data')).text();
+};
+</script></body>"""
+
+
+async def _open(page: Page) -> None:
+    import asyncio
+
+    async def handle(route: Route) -> None:
+        if route.request.url.endswith("/api/data"):
+            await asyncio.sleep(1.5)
+            await route.fulfill(body="To'liq masala")
+        else:
+            await route.fulfill(body=SPA, content_type="text/html; charset=utf-8")
+
+    await page.route("**/*", handle)
+    track(page)
+    await page.goto("http://spa.test/")
+    assert await wait_ready(page) is None
+
+
+async def test_waits_for_data_after_a_hash_route_change() -> None:
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        page = await browser.new_page()
+        await _open(page)
+        await page.goto("http://spa.test/#/x")
+        assert await wait_ready(page) is None
+        assert await page.inner_text("main") == "To'liq masala"
+        await page.goto("http://spa.test/#/never")
+        sign = await wait_ready(page, timeout_s=1.5)
+        assert sign == "Masala yuklanmoqda…"
+        await browser.close()
+
+
+def test_loading_text_is_not_a_status_name() -> None:
+    assert LOADING_TEXT.search("- main: Topshiriqlar yuklanmoqda…")
+    assert LOADING_TEXT.search("Loading...")
+    assert not LOADING_TEXT.search('- cell "Yuklanmoqda"')
+
+
+def test_addresses_that_differ_in_numbers_are_one_family() -> None:
+    assert family_of("/#/problem/m1-l10/p1") == family_of("/#/problem/m2-l4/p7b")
+    assert family_of("/documents/order") is None
+    assert family_of("/oauth2") is None
+
+
+def _el(kind: str, name: str) -> Element:
+    role = {"link": "link", "input": "textbox"}.get(kind, "button")
+    return Element(
+        marker=1,
+        role=role,
+        name=name,
+        bbox=BBox(x=0, y=0, w=9, h=9),
+        selector=Target(role=role, name=name),
+        kind=kind,  # type: ignore[arg-type]
+    )
+
+
+def _page(
+    fid: str, path: str, heading: str, *elements: Element, action: str = "view"
+) -> tuple[Flow, str, list[State]]:
+    flow = Flow(
+        id=fid,
+        title=fid,
+        stage="core",
+        role="user",
+        action=action,
+        source="s",
+        steps=[Step(action="goto", path=path)],
+    )
+    state = State(
+        id=fid,
+        hash=fid,
+        url=f"https://s.uz{path}",
+        title="Sayt",
+        flow_id=fid,
+        step_index=1,
+        account="A",
+        images={"clean": "a.png", "som": "a.png"},
+        elements=[_el("link", "Menyu"), *elements],
+        aria=f'- heading "{heading}" [level=1]',
+        network=[],
+    )
+    return flow, path, [state]
+
+
+def _groups(
+    pages: list[tuple[Flow, str, list[State]]], menu: dict[str, str] | None = None
+) -> list[set[str]]:
+    common = common_elements([s for _, _, states in pages for s in states])
+    screens = [screen_of(f, p, st, (menu or {}).get(p), common) for f, p, st in pages]
+    return [{m.flow.id for m in g} for g in group([s for s in screens if s])]
+
+
+def test_records_of_one_kind_are_one_function() -> None:
+    check = _el("button", "Tekshirish")
+    pages = [
+        _page("p1", "/#/problem/m1/p1", "Birinchi masala", check, _el("input", "a")),
+        _page("p2", "/#/problem/m1/p2", "Ikkinchi masala", check, _el("input", "b")),
+        _page("f1", "/#/fan/mta", "Algoritmlar", _el("button", "1-mavzu: " + "x" * 50)),
+        _page("f2", "/#/fan/sia", "Sun'iy intellekt", _el("button", "1-mavzu: " + "y" * 50)),
+        _page("r", "/#/ratings", "Reyting"),
+    ]
+    assert _groups(pages) == [{"p1", "p2"}, {"f1", "f2"}, {"r"}]
+
+
+def test_different_menu_items_and_settings_stay_separate() -> None:
+    pages = [
+        _page("a", "/documents/order", "Buyruqlar", _el("button", "Qo'shish")),
+        _page("b", "/documents/letter", "Xatlar", _el("button", "Qo'shish")),
+        _page("c", "/settings/password", "Parol", _el("button", "Parolni saqlash")),
+        _page("d", "/settings/notify", "Bildirishnoma", _el("button", "Yoqish")),
+    ]
+    menu = {"/documents/order": "Buyruqlar", "/documents/letter": "Xatlar"}
+    assert _groups(pages, menu) == [{"a"}, {"b"}, {"c"}, {"d"}]
+
+
+def test_a_form_replaces_the_view_of_its_own_screen() -> None:
+    save = _el("button", "Saqlash")
+    pages = [
+        _page("view", "/profile", "Profil", save),
+        _page("form", "/profile", "Profil", save, action="submit"),
+        _page("home", "/", "Bosh"),
+        _page("mi", "/mi", "Bosh"),
+    ]
+    assert _groups(pages) == [{"view", "form"}, {"home", "mi"}]

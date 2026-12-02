@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import fnmatch
 import re
-from urllib.parse import urlsplit
 
+from yoriqnoma_core.safety.url_guard import route_of
 from yoriqnoma_core.text_uz import normalize_uz
 from yoriqnoma_schemas import Blueprint, CaptureRun, Coverage, CoverageItem, Manual
 
@@ -18,7 +18,7 @@ def _matches(template: str, path: str) -> bool:
 def compute(bp: Blueprint, capture: CaptureRun, manual: Manual) -> Coverage:
     role = capture.role
     items: list[CoverageItem] = []
-    visited = {urlsplit(s.url).path for s in capture.states}
+    visited = {route_of(s.url) for s in capture.states}
     in_manual = {a.flow_id for s in manual.sections for a in s.articles if s.stage != "unverified"}
     flow_status = {f.flow_id: f for f in capture.flows}
 

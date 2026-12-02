@@ -20,7 +20,7 @@ from playwright.async_api import Page, Response
 
 from yoriqnoma_core.discovery.forms import FORMS_JS
 from yoriqnoma_core.discovery.network_infer import ApiCall, json_key_names
-from yoriqnoma_core.discovery.urls import clean_url, path_of, same_site, template_path
+from yoriqnoma_core.discovery.urls import clean_url, family_of, path_of, same_site, template_path
 from yoriqnoma_core.explorer.options import CancelToken
 from yoriqnoma_core.safety.policy_engine import PolicyEngine
 
@@ -39,6 +39,10 @@ PAGE_INFO_JS = r"""
           links, scripts, hasPassword};
 }
 """
+
+
+FAMILY_SAMPLES = 3  # pages opened of one family of numbered addresses («/problem/m1-l2/p3»)
+FAMILY_MENU = 12  # as many numbered menu items are still separate functions
 
 
 @dataclass
@@ -86,6 +90,8 @@ async def crawl(
     samples: dict[str, int] = {}
     queue: deque[str] = deque()
     queued: set[str] = set()
+    families: dict[str, int] = {}
+    menu_family: dict[str, set[str]] = {}
     for url in [base_url, *start]:
         clean = clean_url(url, base_url)
         if clean and clean not in queued:
@@ -123,6 +129,14 @@ async def crawl(
             if allowed is not None and not allowed(url):
                 result.skipped.append(f"{path}: robots.txt")
                 continue
+            family = family_of(path) if ":" not in tpl else None
+            if family is not None and not (
+                path in menu_family.get(family, set()) and len(menu_family[family]) <= FAMILY_MENU
+            ):
+                if families.get(family, 0) >= FAMILY_SAMPLES:
+                    result.skipped.append(f"{path}: {family} turidagi sahifa, namunasi olingan")
+                    continue
+                families[family] = families.get(family, 0) + 1
             samples[tpl] = samples.get(tpl, 0) + 1
             if wait is not None:
                 await wait(_host(url))
@@ -168,6 +182,9 @@ async def crawl(
                     entry = {"label": str(link["text"]), "path": path_of(target)}
                     if entry not in result.nav:
                         result.nav.append(entry)
+                    group = family_of(entry["path"])
+                    if group is not None:
+                        menu_family.setdefault(group, set()).add(entry["path"])
                 if target not in queued:
                     queued.add(target)
                     queue.append(target)

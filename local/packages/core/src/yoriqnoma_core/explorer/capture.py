@@ -22,6 +22,7 @@ from playwright.async_api import Page
 from yoriqnoma_core.explorer import js
 from yoriqnoma_core.explorer.ocr import OcrEngine, check_images
 from yoriqnoma_core.explorer.pseudonymize import NEUTRAL_AVATAR, PrivacyLedger
+from yoriqnoma_core.explorer.ready import LAZY_IMAGES_JS, PageNotReady, wait_ready
 from yoriqnoma_core.explorer.session import path_template
 from yoriqnoma_core.explorer.som import blur_areas, draw_som
 from yoriqnoma_core.safety.pii import NAME_HEADERS, find_pii, mask_text
@@ -64,11 +65,9 @@ class Capturer:
         self._counter = max(self._counter, len(self.states)) + 1
         return f"s{self._counter:03d}"
 
-    async def settle(self, page: Page) -> None:
-        try:
-            await page.wait_for_load_state("networkidle", timeout=6000)
-        except PlaywrightError:
-            pass
+    async def settle(self, page: Page) -> str | None:
+        """Wait for the fully loaded page; the loading sign that stayed, or None."""
+        sign = await wait_ready(page)
         try:
             await page.evaluate(
                 "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
@@ -76,6 +75,7 @@ class Capturer:
         except PlaywrightError:
             pass
         await asyncio.sleep(0.15)
+        return sign
 
     async def snapshot(
         self,
@@ -90,8 +90,24 @@ class Capturer:
         patched: bool = False,
         parent_id: str | None = None,
         trigger: str | None = None,
+        strict: bool = False,
+        reload: bool = False,
     ) -> State:
-        await self.settle(page)
+        """``strict``: a page that never finishes loading raises ``PageNotReady``.
+
+        ``reload``: such a page is opened once more first (nothing typed on it is lost).
+        """
+        sign = await self.settle(page)
+        if sign and reload:
+            await page.reload()
+            sign = await self.settle(page)
+        if sign and strict:
+            raise PageNotReady(f"sahifa to'liq yuklanmadi («{sign}»)")
+        try:
+            await page.evaluate(LAZY_IMAGES_JS, self.max_height)
+            await wait_ready(page, timeout_s=5, weak_timeout_s=3)
+        except PlaywrightError:
+            pass
         names = sorted(NAME_HEADERS)
         args = {
             "nameHeaders": names,

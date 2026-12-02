@@ -12,9 +12,9 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from yoriqnoma_core.explorer.session import path_template
+from yoriqnoma_core.safety.url_guard import route_of
 from yoriqnoma_schemas import Article, CaptureRun, Manual, State, load_json
 
 
@@ -59,7 +59,7 @@ def signature(state: State) -> str:
             if e.kind != "other" and "@" not in e.name
         }
     )
-    raw = path_template(urlsplit(state.url).path) + "|" + "|".join(controls)
+    raw = path_template(route_of(state.url)) + "|" + "|".join(controls)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
@@ -69,7 +69,7 @@ def _screens(capture: CaptureRun) -> dict[str, list[str]]:
 
 
 def _pages(capture: CaptureRun) -> set[str]:
-    return {path_template(urlsplit(s.url).path) for s in capture.states if not s.patched}
+    return {path_template(route_of(s.url)) for s in capture.states if not s.patched}
 
 
 def _text(article: Article) -> str:

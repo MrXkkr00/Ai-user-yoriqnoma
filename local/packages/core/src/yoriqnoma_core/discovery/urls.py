@@ -49,6 +49,13 @@ def template_path(path: str) -> str:
     return "/" + "/".join(parts)
 
 
+def family_of(path: str) -> str | None:
+    """«/problem/m1-l10/p3» -> «/problem/:n/:n»: addresses that differ only in numbers."""
+    parts = [":n" if any(c.isdigit() for c in s) else s for s in path.split("/")]
+    # the first word of the address names the section, it is not a record
+    return "/".join(parts) if ":n" in parts and any(s and s not in "#!:n" for s in parts) else None
+
+
 def origin(url: str) -> str:
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}".lower()

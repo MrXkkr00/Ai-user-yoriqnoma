@@ -17,6 +17,7 @@ from playwright.async_api import (
 
 from yoriqnoma_core.explorer.firewall import Firewall
 from yoriqnoma_core.explorer.options import ExploreOptions
+from yoriqnoma_core.explorer.ready import track
 from yoriqnoma_core.safety.url_guard import same_origin
 from yoriqnoma_schemas import NetCall
 
@@ -81,6 +82,7 @@ class BrowserSession:
         firewall: Firewall = self._make_firewall()  # type: ignore[operator]
         await context.route("**/*", firewall.handle)
         page = await context.new_page()
+        track(page)
         acc = AccountContext(key, context, page, firewall)
 
         def on_response(response: Response) -> None:

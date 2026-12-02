@@ -22,6 +22,7 @@ from yoriqnoma_core.discovery.auth_flow import AuthForms, auth_flows
 from yoriqnoma_core.discovery.crawler import CrawlResult, PageSeen
 from yoriqnoma_core.discovery.forms import fill_steps, to_form
 from yoriqnoma_core.discovery.network_infer import infer_entities
+from yoriqnoma_core.discovery.urls import template_path
 from yoriqnoma_core.safety.pii import find_pii, mask_text
 from yoriqnoma_schemas import (
     Blueprint,
@@ -274,6 +275,8 @@ def build(
     for item in member.nav if member else []:
         if item not in nav:
             nav.append(item)
+    # «/#/» is the page known as «/#»: a menu item must carry the page's own path
+    nav = [{**n, "path": template_path(n["path"])} if n["path"].endswith("/") else n for n in nav]
     nav = [n for n in nav if not ADMIN_PATH.search(n["path"]) and n["path"] in seen]
     return Blueprint(
         project=project,

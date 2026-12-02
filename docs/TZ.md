@@ -176,6 +176,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - URL, flow va qadam;
   - obyekt statusi;
   - tarmoq so'rovlari: metod, yo'l shabloni, status kodi. **So'rov tanasi yozilmaydi.**
+  - **Rasm faqat to'liq yuklangan sahifadan olinadi**: so'rovlar javobi kelgan, «Yuklanmoqda…» yozuvi yo'q, rasm va shriftlar yuklangan, mazmun o'zgarmay turibdi (ko'pi bilan 20 s kutiladi). Yuklanmasa, sahifa bir marta qayta ochiladi; baribir yuklanmasa, rasm olinmaydi va flow «sahifa to'liq yuklanmadi» sababi bilan `failed` bo'ladi.
 - **FR-E10. Xiralashtirish va almashtirish.** Skrinshotlar maqsadli rolning o'z akkaunti bilan olinadi. Yo'riqnomaga uch xil narsa uch xil yo'l bilan kiradi:
   - **o'z holicha ko'rsatiladi** (xiralashtirilmaydi va almashtirilmaydi):
     - umumiy ma'lumotlar: sahifalar, menyular, tugmalar, matnlar, katalog, narxlar, ro'yxat va jadvallarning tuzilishi;
@@ -232,6 +233,8 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - sayt xato sahifasini (404, 403, «sahifa topilmadi») ko'rsatgan funksiya va rasm yo'riqnomaga kirmaydi;
   - funksiyalar ko'p bo'lsa, PDF 60 varoqdan oshmasligi uchun faqat asosiylari olinadi: menyu guruhlari navbat bilan joy oladi, bo'sh ro'yxat va tarjima qilinmagan texnik nomli sahifalar birinchi bo'lib chiqadi; har bir chiqarilgan funksiya sababi bilan qamrov hisobotiga yoziladi;
   - tartib: ro'yxatdan o'tish va kirish, keyin saytdagi menyu tartibi; bog'liq vazifa o'zidan oldingisidan keyin keladi;
+  - **bir xil funksiya bir marta yoziladi**: manzili har xil, lekin ma'nosi bir sahifalar (bir xil ekran yoki bir turdagi yozuvlar, masalan `/problem/m1-l2/p3` va `/problem/m1-l4/p1`) bitta funksiya hisoblanadi; eng to'liq ko'ringani qoladi, qolganlari «... bilan bir xil funksiya» sababi bilan qamrov hisobotiga yoziladi. Menyudagi har xil bandlar alohida funksiya. Razvedka ham faqat raqami bilan farq qiladigan manzillardan 3 ta namuna ochadi. Funksiyalar kam bo'lsa, PDF va PPTX 30 varoq va 60 slayddan kam bo'lishi mumkin;
+  - chala yuklangan («Yuklanmoqda…») ekran yo'riqnomaga kirmaydi;
   - har funksiyaga bitta rasm (shu ekrandagi barcha belgilar bilan).
 - **FR-W6. Qamrov hisoboti.**
   - Foiz hisoblanadi: maqsadli rol yo'llari, formalar, tugmalar, amallar, statuslar bo'yicha.
