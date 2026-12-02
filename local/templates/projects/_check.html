@@ -4,10 +4,10 @@
   {% elif project.check_state == "failed" %}
     <div class="card error"><b>Tekshiruv xatosi.</b><br>{{ project.check_error|linebreaksbr }}</div>
   {% elif project.check_state == "done" and project.mode == "account" %}
-    {% with s=project.current_blueprint.stats %}<div class="card ok small">Saytga kirildi va o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi. Endi «Ishga tushirish»ni bosing. <a href="{% url 'project-detail' project.pk %}">Yangilash</a></div>{% endwith %}
+    {% with s=project.current_blueprint.stats %}<div class="card ok small">Saytga kirildi va o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi. Endi «Ishga tushirish»ni bosing.</div>{% endwith %}
   {% elif project.check_state == "done" and project.mode == "admin" %}
-    {% with s=project.current_blueprint.stats %}<div class="card ok small">Admin paneliga kirildi, rollar o'qildi va sayt o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi. Tekshiruvda yaratilgan test foydalanuvchilar o'chirildi.{% for n in s.check_notes %}<br><span class="muted">{{ n }}</span>{% endfor %} <a href="{% url 'project-detail' project.pk %}">Yangilash</a></div>{% endwith %}
+    {% with s=project.current_blueprint.stats %}<div class="card ok small">Admin paneliga kirildi, rollar o'qildi va sayt o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi. Tekshiruvda yaratilgan test foydalanuvchilar o'chirildi.{% for n in s.check_notes %}<br><span class="muted">{{ n }}</span>{% endfor %}</div>{% endwith %}
   {% elif project.check_state == "done" and project.uses_admin %}
-    <div class="card ok small">Admin paneliga kirildi va rollar o'qildi. Endi «Ishga tushirish»da rolni tanlang. <a href="{% url 'project-detail' project.pk %}">Yangilash</a></div>
+    <div class="card ok small">Admin paneliga kirildi va rollar o'qildi. Endi «Ishga tushirish»da rolni tanlang.</div>
   {% endif %}
 </div>

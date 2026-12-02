@@ -18,9 +18,11 @@
 
 <section class="card">
   <h2>Blueprint</h2>
-  {% if version %}
+  {% if version and project.check_state == "running" and not version.stats.pages and project.mode != "code" %}
+    <p class="muted">Tekshiruv tugagach, natija shu yerda o'zi chiqadi.</p>
+  {% elif version %}
     <p>{{ version.get_source_display }} · {{ version.created_at|date:"Y-m-d H:i" }}
-      {% if version.stats %}· flow'lar: {{ version.stats.flows }} · sahifalar: {{ version.stats.pages }}{% endif %}</p>
+      {% if version.stats.pages %}· flow'lar: {{ version.stats.flows }} · sahifalar: {{ version.stats.pages }}{% endif %}</p>
     <div class="actions">
       <a class="button secondary" href="{% url 'blueprint' project.pk %}">Ko'rib chiqish</a>
       <a class="button" href="{% url 'run-new' project.pk %}">Ishga tushirish</a>

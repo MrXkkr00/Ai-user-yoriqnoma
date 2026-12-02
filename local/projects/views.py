@@ -61,7 +61,11 @@ def project_edit(request: HttpRequest, pk: int) -> HttpResponse:
 def project_check(request: HttpRequest, pk: int) -> HttpResponse:
     """The «Tekshirish» panel (HTMX polling while the admin check runs)."""
     project = get_object_or_404(Project, pk=pk)
-    return render(request, "projects/_check.html", {"project": project})
+    response = render(request, "projects/_check.html", {"project": project})
+    if project.check_state != "running" and request.headers.get("HX-Request"):
+        # the check is over: the whole page shows its result (blueprint, roles, buttons)
+        response["HX-Refresh"] = "true"
+    return response
 
 
 def project_detail(request: HttpRequest, pk: int) -> HttpResponse:

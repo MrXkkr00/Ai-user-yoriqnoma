@@ -185,3 +185,22 @@ def test_app_picks_the_account_slot(client: Any) -> None:
     client.post(f"/projects/{project.pk}/accounts/{first.pk}/delete/")
     assert slots() == {"A": "ikki"}  # the one that is left becomes the main account
     assert 'name="alias"' not in client.get(f"/projects/{project.pk}/").content.decode()
+
+
+def test_page_refreshes_itself_when_the_check_is_over(client: Any) -> None:
+    project = Project.objects.create(
+        name="T", slug="t", mode="account", base_url="https://a.uz", check_state="running"
+    )
+    roles = [classify_role("Menejer", "manager", "t", "role")]
+    version = _new_version(project, roles_blueprint(project, roles), "discovered")
+    url, page = f"/projects/{project.pk}/check/", f"/projects/{project.pk}/"
+    htmx = {"HX-Request": "true"}
+    assert "HX-Refresh" not in client.get(url, headers=htmx)
+    html = client.get(page).content.decode()
+    assert "natija shu yerda" in html and "Ko'rib chiqish" not in html
+    BlueprintVersion.objects.filter(pk=version.pk).update(stats={"pages": 3, "flows": 4})
+    Project.objects.filter(pk=project.pk).update(check_state="done")
+    assert client.get(url, headers=htmx)["HX-Refresh"] == "true"
+    html = client.get(page).content.decode()
+    assert "Ko'rib chiqish" in html and "sahifalar: 3" in html
+    assert "every 2s" not in html  # no endless refresh
