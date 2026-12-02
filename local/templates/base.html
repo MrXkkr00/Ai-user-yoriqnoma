@@ -17,6 +17,7 @@
       <a href="{% url 'settings' %}" {% if name|slice:":8" == 'settings' %}aria-current="page"{% endif %}>{% translate "Sozlamalar" %}</a>
       {% endwith %}
     </nav>
+    {% include "partials/internet.html" %}
     <span class="env-chip">{% translate "Lokal dastur" %} · 127.0.0.1</span>
   </header>
   <main class="container">

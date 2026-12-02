@@ -38,7 +38,7 @@ from yoriqnoma_core.provision.base import (
 from yoriqnoma_core.provision.django_admin import DjangoAdminAdapter
 from yoriqnoma_core.provision.form_admin import FormAdminAdapter
 from yoriqnoma_core.provision.guard import ProvisionGuard
-from yoriqnoma_core.safety.url_guard import HostGuard, check_url
+from yoriqnoma_core.safety.url_guard import HostGuard, check_url, internet_allowed
 from yoriqnoma_core.text_uz import normalize_uz
 from yoriqnoma_core.writer.providers.base import LLMProvider
 
@@ -107,7 +107,10 @@ class Provisioner:
         self._pw = await async_playwright().start()
         self._browser = await self._pw.chromium.launch(headless=self.opts.headless)
         self._context = await self._browser.new_context(
-            locale=self.opts.locale, timezone_id=self.opts.timezone, base_url=self.opts.base_url
+            locale=self.opts.locale,
+            timezone_id=self.opts.timezone,
+            base_url=self.opts.base_url,
+            service_workers="allow" if internet_allowed() else "block",
         )
         self._context.set_default_timeout(ADMIN_PAGE_TIMEOUT_MS)
         self._context.set_default_navigation_timeout(ADMIN_PAGE_TIMEOUT_MS)

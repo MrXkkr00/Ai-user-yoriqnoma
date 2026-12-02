@@ -39,6 +39,24 @@ ALWAYS_BLOCKED = [
 Resolver = Callable[[str], list[str]]
 
 
+# «Internetdan uzish» of the local app: while the switch says no, only this computer and
+# private networks can be reached. Programs that set no switch are not limited.
+def _always() -> bool:
+    return True
+
+
+_internet_switch: Callable[[], bool] = _always
+
+
+def set_internet_switch(switch: Callable[[], bool]) -> None:
+    global _internet_switch
+    _internet_switch = switch
+
+
+def internet_allowed() -> bool:
+    return _internet_switch()
+
+
 class UrlBlocked(ValueError):
     """The URL may not be fetched."""
 
@@ -63,12 +81,21 @@ def parse_ip_literal(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address
     return None
 
 
+def is_private(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """This computer or a private network, not the internet."""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return any(ip.version == net.version and ip in net for net in PRIVATE_NETWORKS)
+
+
 def check_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address, *, allow_private: bool) -> None:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     for net in ALWAYS_BLOCKED:
         if ip.version == net.version and ip in net:
             raise UrlBlocked(f"taqiqlangan manzil: {ip} ({net})")
+    if not internet_allowed() and not is_private(ip):
+        raise UrlBlocked(f"internetdan uzilgan: {ip}")
     if allow_private:
         return
     for net in PRIVATE_NETWORKS:
@@ -183,7 +210,7 @@ class HostGuard:
             return None
         scheme = self.SOCKETS.get(scheme, scheme)
         host = (parts.hostname or "").lower()
-        key = f"{scheme}://{host}"
+        key = f"{scheme}://{host} {internet_allowed()}"  # a changed switch is seen at once
         cached = self._cache.get(key)
         now = time.monotonic()
         if cached is not None and now - cached[0] < self.ttl_s:

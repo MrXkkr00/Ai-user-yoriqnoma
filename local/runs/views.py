@@ -167,7 +167,9 @@ def run_open_folder(request: HttpRequest, pk: int) -> HttpResponse:
         if sys.platform == "win32":
             os.startfile(folder)  # noqa: S606
         else:
-            subprocess.Popen(["xdg-open", str(folder)])  # noqa: S603, S607
+            # the system's file manager must not load the libraries of the Ubuntu package
+            env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+            subprocess.Popen(["xdg-open", str(folder)], env=env)  # noqa: S603, S607
     return redirect("run-detail", pk)
 
 

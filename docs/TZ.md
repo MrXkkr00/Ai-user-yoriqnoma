@@ -327,6 +327,11 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Admin panel manzili ixtiyoriy: bo'sh qolsa, vosita odatiy manzillarni (`/admin/`, `/dashboard`, `/panel` ...) sinaydi, so'ng admin sifatida saytga kirib uning havolalaridan panelni topadi. Pochta formada yo'q: dastur Mailpit'ni o'zi topadi, topilmasa pochtasiz ishlaydi; u faqat sayt ro'yxatdan o'tishda email tasdiqlashni so'rasa kerak.
   - Qo'llab-quvvatlanadigan admin panellar: Django admin (aniq qadamlar), «yangi foydalanuvchi» formasi va o'chirish tugmasi bor oddiy panel; boshqalarida Ollama agenti xuddi shu cheklovlar ichida ishlaydi.
 
+- **FR-L14. «Internetdan uzish».** Har sahifaning tepasida shu nomli belgi bor. Standart holatda u **belgilangan**: dastur faqat shu kompyuter va ichki tarmoq (private IP) bilan ishlaydi. Internetdagi sayt uchun yo'riqnoma kerak bo'lsa, foydalanuvchi belgini olib tashlaydi.
+  - Holat `var/internet.on` faylida (fayl yo'q — uzilgan); veb-server, worker va ishlayotgan ish o'zgarishni darhol ko'radi.
+  - Uzilganda brauzerning har bir so'rovi `url_guard` da, dasturning o'z ulanishlari audit hook'da to'xtatiladi; service worker'lar o'chiq; internetdagi Ollama ham rad etiladi.
+  - Internetdagi sayt uchun «Tekshirish» yoki «Ishga tushirish» bosilsa, ish boshlanmaydi va nima qilish kerakligi aytiladi.
+- **FR-L15. Ubuntu papkasi (`Ubuntulinux/`).** Lokal dasturning Ubuntu 22.04+ (x86_64) uchun nusxasi: `yuklash.sh` (bir marta), `start.sh` (har safar), `dastur/`, `packets/`. O'rnatish internetsiz va sudo'siz: Python, kutubxonalar, brauzer, tizim kutubxonalari, shriftlar, Ollama va model `packets/` dan olinadi; tizimga hech narsa yozilmaydi. Papka git'da yo'q; uni `local/ubuntu/yigish.py` yig'adi. Foydalanuvchi ma'lumoti (`var`) va kalitlar unga ko'chirilmaydi.
 - **FR-L12. `eval` — modellarni solishtirish.** Oltin to'plamda ikki modelni solishtiradi:
   - sxema xatolari;
   - marker xatolari;

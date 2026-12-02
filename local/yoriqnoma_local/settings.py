@@ -71,6 +71,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.template.context_processors.i18n",
                 "django.contrib.messages.context_processors.messages",
+                "yoriqnoma_local.views.internet_state",
             ],
         },
     },
@@ -94,6 +95,9 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = VAR_DIR / "static"
 MEDIA_ROOT = VAR_DIR / "runs"
+
+# «Internetdan uzish» (TZ FR-L14); only the tests switch it off.
+NET_GUARD = True
 
 X_FRAME_OPTIONS = "DENY"
 

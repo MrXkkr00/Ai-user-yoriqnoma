@@ -18,7 +18,7 @@ from playwright.async_api import (
 from yoriqnoma_core.explorer.firewall import Firewall
 from yoriqnoma_core.explorer.options import ExploreOptions
 from yoriqnoma_core.explorer.ready import track
-from yoriqnoma_core.safety.url_guard import same_origin
+from yoriqnoma_core.safety.url_guard import internet_allowed, same_origin
 from yoriqnoma_schemas import NetCall
 
 ID_SEG = re.compile(r"^(\d+|[0-9a-fA-F-]{20,})$")
@@ -74,6 +74,8 @@ class BrowserSession:
             accept_downloads=True,
             base_url=self.opts.base_url,
             device_scale_factor=self.opts.device_scale_factor,
+            # a service worker's requests would pass by the firewall
+            service_workers="allow" if internet_allowed() else "block",
         )
         context.set_default_timeout(self.opts.step_timeout_ms)
         context.set_default_navigation_timeout(

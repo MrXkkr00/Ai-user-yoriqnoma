@@ -46,6 +46,7 @@ from yoriqnoma_core.pipeline import (
 )
 from yoriqnoma_core.writer.providers import OllamaProvider
 from yoriqnoma_core.writer.providers.base import ProviderError
+from yoriqnoma_local import net
 from yoriqnoma_local.keys import decrypt, encrypt, pseudonym_key
 from yoriqnoma_schemas import Blueprint, CaptureRun, load_json, save_json
 
@@ -131,6 +132,9 @@ def start_run(
         info = bp.role(role)
         if info is None or info.kind != "role":
             raise RunError(f"«{role}» rolini tanlab bo'lmaydi")
+        offline = net.problem(project.base_url)
+        if offline:
+            raise RunError(offline)
     run_id = new_run_id()
     run_dir = Path(settings.MEDIA_ROOT) / project.slug / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -405,6 +409,9 @@ def update_run(run: Run) -> Run:
 
 def provider_for(run: Run) -> OllamaProvider:
     cfg = AppSettings.load()
+    offline = net.problem(cfg.ollama_host)  # an Ollama on the internet
+    if offline:
+        raise RunError(offline)
     return OllamaProvider(
         host=cfg.ollama_host, model=run.model or cfg.ollama_model, num_ctx=cfg.num_ctx
     )

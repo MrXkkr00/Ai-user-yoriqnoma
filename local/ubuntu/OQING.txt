@@ -1,0 +1,38 @@
+YO'RIQNOMA DASTURI - UBUNTU UCHUN
+Internet va sudo kerak emas. Hamma narsa shu papka ichida.
+
+NIMA KERAK
+  - 64-bitli Ubuntu 22.04 yoki yangirog'i
+  - NVIDIA drayveri (videokarta uchun)
+  - 12 GB bo'sh joy (shu papkaning o'zidan tashqari)
+
+1. PAPKANI SERVERGA KO'CHIRING
+   Butun Ubuntulinux papkasini ko'chiring (packets bilan birga).
+
+2. YUKLASH (faqat birinchi safar)
+   Papkada terminal oching va yozing:
+       bash yuklash.sh
+
+3. START (har safar)
+       bash start.sh
+   Dastur shu manzilda ochiladi:  http://127.0.0.1:8765
+   To'xtatish: Ctrl+C
+
+O'Z KOMPYUTERINGIZDAN KIRISH
+   Dastur xavfsizlik uchun faqat serverning o'zida ochiladi.
+   Kompyuteringizda shu buyruqni yozing (USER va SERVER_IP o'rniga o'zingiznikini):
+       ssh -L 8765:127.0.0.1:8765 USER@SERVER_IP
+   Keyin brauzerda oching:  http://127.0.0.1:8765
+
+INTERNETDAN UZISH
+   Sahifa tepasida belgi bor. U doim belgilangan: dastur internetga chiqmaydi.
+   Internetdagi sayt uchun yo'riqnoma kerak bo'lsa, belgini olib tashlang.
+
+PAPKALAR
+   dastur      - dastur kodi
+   packets     - o'rnatiladigan narsalar va model (o'chirmang: model shu yerdan ishlaydi)
+   muhit       - yuklash.sh o'rnatgan narsalar (o'chirsangiz, yuklash.sh ni qayta ishlating)
+   malumotlar  - sizning loyihalaringiz va natijalar (shuni asrang)
+
+Papkani boshqa joyga ko'chirsangiz ham ishlayveradi.
+Yuklash.sh ni qayta ishga tushirish loyihalaringizni o'chirmaydi.

@@ -47,6 +47,8 @@ dastur alohida o'rnatiladi. Nusxalar bir xilligini `tests/test_shared_copies.py`
 
 ## Lokal dastur
 
+**Ubuntu serverga (internetsiz):** `python local/ubuntu/yigish.py` yig'adigan `Ubuntulinux/` papkasini serverga ko'chiring, bir marta `bash yuklash.sh`, keyin `bash start.sh`. Batafsil: `local/ubuntu/OQING.txt`.
+
 **Windows'da tez ishga tushirish:** `local/startup.bat` faylini ikki marta bosing. Terminal yoki
 PATH sozlash kerak emas — fayl hammasini o'zi qiladi:
 

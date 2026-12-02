@@ -13,6 +13,7 @@ urlpatterns = [
     # from var/static (collectstatic runs at start-up), so no CDN and no extra server.
     re_path(r"^static/(?P<path>.*)$", serve, {"document_root": settings.STATIC_ROOT}),
     path("", views.home, name="home"),
+    path("internet/", views.internet, name="internet"),
     path("system-status/", views.system_status, name="system-status"),
     path("projects/new/", project_views.project_new, name="project-new"),
     path("projects/<int:pk>/", project_views.project_detail, name="project-detail"),

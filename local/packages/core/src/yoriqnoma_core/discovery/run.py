@@ -206,6 +206,10 @@ async def discover_site(
             settle=kit.capturer.settle,
             wait=inp.wait,
         )
+        if not guest.pages and not cancel.is_cancelled():
+            # nothing opened: say so, never "found 0 pages"
+            why = guest.skipped[0] if guest.skipped else inp.base_url
+            raise DiscoveryFailed(f"Sayt ochilmadi: {why}")
         progress.advance(len(guest.pages))
         progress.log("info", f"mehmon sifatida {len(guest.pages)} ta sahifa shabloni topildi")
         js_pages: set[str] = set()

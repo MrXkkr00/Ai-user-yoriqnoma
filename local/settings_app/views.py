@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from settings_app.models import AppSettings
+from yoriqnoma_local import net
 from yoriqnoma_local.health import check_ollama
 
 if TYPE_CHECKING:
@@ -29,6 +30,13 @@ class SettingsForm(_SettingsFormBase):
             "num_ctx": "Kontekst hajmi (num_ctx)",
             "language": "Til",
         }
+
+    def clean_ollama_host(self) -> str:
+        host = str(self.cleaned_data["ollama_host"])
+        offline = net.problem(host)
+        if offline:
+            raise forms.ValidationError(offline)
+        return host
 
     def clean_num_ctx(self) -> int:
         value = int(self.cleaned_data["num_ctx"])

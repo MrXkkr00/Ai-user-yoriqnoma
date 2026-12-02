@@ -22,6 +22,7 @@ from projects.services import (
     unique_slug,
     upload_blueprint,
 )
+from yoriqnoma_local import net
 
 TABS = [
     ("roles", "Rollar"),
@@ -94,6 +95,10 @@ def project_detail(request: HttpRequest, pk: int) -> HttpResponse:
 def project_scan(request: HttpRequest, pk: int) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
     if project.uses_admin or project.mode == "account":
+        offline = net.problem(project.base_url)
+        if offline:
+            messages.error(request, offline)
+            return redirect("project-detail", pk)
         # a browser signs in (the admin, or mode 2's account and its pages): in the worker,
         # the page polls the result
         from runs.tasks import check_project_task

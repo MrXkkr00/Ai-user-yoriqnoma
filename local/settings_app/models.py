@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from django.db import models
 
 
@@ -19,5 +21,7 @@ class AppSettings(models.Model):
 
     @classmethod
     def load(cls) -> AppSettings:
-        obj, _ = cls.objects.get_or_create(pk=1)
+        # a package with its own Ollama (Ubuntulinux) says where it listens
+        host = os.environ.get("YORIQNOMA_OLLAMA_HOST", "")
+        obj, _ = cls.objects.get_or_create(pk=1, defaults={"ollama_host": host} if host else {})
         return obj

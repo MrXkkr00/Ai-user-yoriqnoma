@@ -6,3 +6,11 @@ class SettingsAppConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "settings_app"
     verbose_name = _("Sozlamalar")
+
+    def ready(self) -> None:
+        from django.conf import settings
+
+        if settings.NET_GUARD:
+            from yoriqnoma_local import net
+
+            net.install()

@@ -61,7 +61,9 @@ def check_playwright() -> Check:
             f"ishga tushmadi: {exc}",
             "Terminalda: uv run playwright install chromium",
         )
-    if not path.exists():
+    # the app only runs the browser without a window: its smaller "headless shell" is enough
+    shells = path.parents[2].glob("chromium_headless_shell-*/*/chrome-headless-shell*")
+    if not path.exists() and not any(shells):
         return Check(
             "Playwright",
             False,

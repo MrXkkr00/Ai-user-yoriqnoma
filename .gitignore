@@ -45,3 +45,6 @@ secrets/
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# The offline folder for Ubuntu is built by local/ubuntu/yigish.py (about 20 GB)
+Ubuntulinux/
