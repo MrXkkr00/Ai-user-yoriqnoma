@@ -96,7 +96,7 @@ Brauzersiz (terminal, CI) ishlatganda internetni `var/internet.on` nomli bo'sh f
 | Rejim | Nima kiritasiz | Test akkauntlar |
 |---|---|---|
 | 1. Sayt linki + admin login | sayt manzili, admin login va paroli | vosita admin panelida o'zi yaratadi va ish oxirida o'chiradi |
-| 2. Sayt linki + bitta rolning login va paroli | sayt manzili, rol nomi, shu rol egasining login va paroli | siz bergan akkaunt; saytda yangi foydalanuvchi yaratilmaydi |
+| 2. Sayt linki + bitta rolning login va paroli | sayt manzili, rol nomi, shu rol egasining login va paroli | siz bergan akkaunt; formalar to'ldiriladi, lekin yuborilmaydi, saytda hech narsa o'zgarmaydi |
 | 3. Kod + sayt linki | kod papkasi yo'li, sayt manzili | o'zi ro'yxatdan o'tadi yoki siz berasiz |
 | 4. Kod + sayt linki + admin login | kod papkasi yo'li, sayt manzili, admin login va paroli | vosita admin panelida o'zi yaratadi va ish oxirida o'chiradi |
 

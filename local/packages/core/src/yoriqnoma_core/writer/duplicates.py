@@ -20,6 +20,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from yoriqnoma_core.discovery.urls import family_of, without_numbers
+from yoriqnoma_core.safety.policy_engine import is_search
 from yoriqnoma_core.text_uz import normalize_uz
 from yoriqnoma_schemas import Flow, State
 
@@ -34,12 +35,13 @@ NUMBERED = re.compile(r"^\d+\D")  # «2 Kabisa yillari»: a record in a list
 ANSWER = re.compile(r"^(?:[A-FА-Е][).]?\s|#)|…$")  # an answer option, code or a hint, not a field
 SAME_KIND = 0.6  # how alike the controls of two records must be
 SAME_SCREEN = 0.9
+SAME_LAYOUT = 0.35  # the template's share of the texts of two records
 SHARED_BUTTONS = 3  # the same work in another place: so many special buttons in common
 COMMON_PLACES = 3  # a button in more sections than this («Qo'shish») proves nothing
-COMMON_HEADING = 4  # a heading on so many pages is the site's name
+COMMON_HEADING = 4  # a heading on so many pages (and on such a part of them)...
+COMMON_SHARE = 0.3  # ...is the site's name, not the name of a record with several tabs
 LONG_TEXT = 25  # a sentence of the page itself
 MENU_PAGES = 3  # a link in the menu of fewer pages is a card, not a menu item
-SEARCH_WORDS = ("qidir", "izla", "filtr", "filter", "search", "поиск", "найти", "фильтр")
 
 
 def segments(path: str) -> list[str]:
@@ -154,7 +156,11 @@ class Rules:
         texts = shared((s.place, s.texts) for s in screens)
         controls = shared((s.place, s.controls) for s in screens)
         return cls(
-            {n for n, w in headings.items() if len(w) >= COMMON_HEADING},
+            {
+                n
+                for n, w in headings.items()
+                if len(w) >= max(COMMON_HEADING, COMMON_SHARE * len({s.path for s in screens}))
+            },
             {n for n, w in texts.items() if len(w) >= COMMON_PLACES},
             {n for n, w in controls.items() if len(w) > COMMON_PLACES},
         )
@@ -163,7 +169,21 @@ class Rules:
         """Two menu items with different names (numbers do not count)."""
         if a.label is None or b.label is None:
             return False
-        return without_numbers(a.label) != without_numbers(b.label)
+        if without_numbers(a.label) == without_numbers(b.label):
+            return False
+        return not self.same_layout(a, b)
+
+    def same_layout(self, a: Screen, b: Screen) -> bool:
+        """Two records shown by one template, even if the site links them from everywhere
+        («/fan/algoritmlar» and «/fan/intellekt»): no fields or tables of their own, the same
+        parts, and the template's own sentences around the records' texts."""
+        if not a.head or a.head != b.head or len(segments(a.path)) != len(segments(b.path)):
+            return False
+        if a.controls or b.controls or a.columns or b.columns or a.roles != b.roles:
+            return False
+        same = (a.texts & b.texts) - self.common_texts
+        long = [t for t in same if len(t) >= LONG_TEXT]
+        return len(long) >= 1 and len(same) >= 3 and likeness(a.texts, b.texts) >= SAME_LAYOUT
 
     def identical(self, a: Screen, b: Screen) -> bool:
         """One page under two names: everything on it is the same, and it has its own content."""
@@ -203,6 +223,8 @@ class Rules:
             numbered = all(any(c.isdigit() for c in s.label or "") for s in (a, b))
             if numbered and family is not None and family_of(b.path) is not None:
                 return len(segments(a.path)) == len(segments(b.path))
+        if self.same_layout(a, b):
+            return True
         if a.menu and b.menu and not (family and family_of(b.path)):
             return False
         special = {
@@ -225,8 +247,7 @@ class Rules:
 
 
 def _is_search(flow: Flow) -> bool:
-    text = normalize_uz(flow.title)
-    return any(w in text for w in SEARCH_WORDS)
+    return is_search(flow.title)
 
 
 def group(screens: list[Screen]) -> list[list[Screen]]:

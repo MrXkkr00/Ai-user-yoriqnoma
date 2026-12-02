@@ -51,7 +51,13 @@ async def test_waits_for_data_after_a_hash_route_change() -> None:
 
 def test_loading_text_is_not_a_status_name() -> None:
     assert LOADING_TEXT.search("- main: Topshiriqlar yuklanmoqda…")
-    assert LOADING_TEXT.search("Loading...")
+    assert LOADING_TEXT.search('- heading "Loading..." [level=2]')
+    assert LOADING_TEXT.search("  - text: Musobaqalar yuklanmoqda…")
+    # content of a page, not a sign: code of a lesson, a sentence that goes on
+    assert not LOADING_TEXT.search('- code: print("Loading...")')
+    assert not LOADING_TEXT.search(
+        "- paragraph: Ekranda Loading... yozuvi chiqsa, biroz kuting va davom eting"
+    )
     assert not LOADING_TEXT.search('- cell "Yuklanmoqda"')
 
 
@@ -198,3 +204,40 @@ def test_numbered_menu_items_with_names_of_their_own_stay_separate() -> None:
     menu = {"/report/form1": "1-shakl. Xodimlar", "/report/form2": "2-shakl. Moliya"}
     menu["/report/form3"] = "3-shakl. Bemorlar"
     assert _groups(pages, menu) == [{"a"}, {"b"}, {"c"}]
+
+
+def test_tabs_of_one_lesson_and_subjects_of_one_layout() -> None:
+    def rich(page: tuple[Flow, str, list[State]], *texts: str) -> tuple[Flow, str, list[State]]:
+        page[2][0].aria += "".join(f"\n- text: {t}" for t in texts)
+        return page
+
+    parts = ("Keyingi dars 80% dan so'ng ochiladi", "umumiy o'zlashtirish", "joriy guruh")
+    pages = [
+        rich(_page("algo", "/fan/algo", "Algoritmlar"), *parts, "Algoritmlar haqida"),
+        rich(_page("ai", "/fan/ai", "Sun'iy intellekt"), *parts, "Intellekt haqida"),
+        # one lesson has several tabs: its heading stands on four pages and is still its own
+        *[
+            rich(_page(f"l{i}", f"/lesson/x{tab}", "Saralash", _el("button", "Reja")), "Matn bir")
+            for i, tab in enumerate(("", "/lecture"))
+        ],
+        *[
+            rich(_page(f"t{i}", f"/lesson/x/{tab}", "Saralash", _el("button", tab)), tab)
+            for i, tab in enumerate(("guided", "practice"))
+        ],
+        *[_page(f"o{i}", f"/other{n}", f"Boshqa {n}") for i, n in enumerate("abcdefghij")],
+    ]
+    menu = {"/fan/algo": "Algoritmlar", "/fan/ai": "Sun'iy intellekt"}
+    menu |= {"/lesson/x": "Mashg'ulot", "/lesson/x/lecture": "Ma'ruza"}
+    found = _groups(pages, menu)
+    assert {"algo", "ai"} in found and {"l0", "l1"} in found
+    assert {"t0"} in found and {"t1"} in found
+
+
+def test_menu_labels_lose_arrows_numbers_and_progress() -> None:
+    from yoriqnoma_core.writer.assemble import clean_label
+
+    assert clean_label("← 1.1-mashg'ulot (80% kerak)") == "1.1-mashg'ulot"
+    assert clean_label("2 Tushuntirish va vazifalar 0%") == "Tushuntirish va vazifalar"
+    assert clean_label("✉ Xabarlar") == "Xabarlar"
+    assert clean_label("086-shakl") == "086-shakl" and clean_label("1-ilova") == "1-ilova"
+    assert clean_label("«Yangi» ariza") == "«Yangi» ariza" and clean_label("→") == "→"

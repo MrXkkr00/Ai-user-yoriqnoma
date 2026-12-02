@@ -8,6 +8,7 @@ it was before: the test users and their orders, messages and reviews are gone.
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -183,3 +184,13 @@ def test_account_mode_learns_site_as_the_given_role(
     assert "manager" in pages.get("/staff/orders", [])
     assert not any(p.startswith("/admin") for p in pages)
     assert {(u["email"], u["role"]) for u in site_users(url)} == before
+    capture = json.loads((Path(run.run_dir) / "capture" / "capture.json").read_text("utf-8"))
+    sent = {
+        (call["method"], call["path_template"])
+        for state in capture["states"]
+        for call in state["network"]
+        if call["method"] != "GET"
+    }
+    assert sent <= {("POST", "/api/auth/login")}, sent  # forms are shown, never sent
+    stopped = [f for f in capture["flows"] if f["stopped_at_confirm"]]
+    assert stopped and all(f["status"] == "verified" for f in stopped)

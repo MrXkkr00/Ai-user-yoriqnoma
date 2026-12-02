@@ -38,7 +38,8 @@ class OfflineOnEntry:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        entry = request.method == "GET" and not request.path.startswith("/static/")
+        # a person opens a page in a browser; a health check, an icon or a script is no entry
+        entry = request.method == "GET" and request.headers.get("Sec-Fetch-Mode") == "navigate"
         if entry and not request.session.get(SEEN):
             request.session[SEEN] = True
             request.session.set_expiry(0)  # until the browser is closed

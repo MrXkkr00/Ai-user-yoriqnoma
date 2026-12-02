@@ -250,7 +250,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - strelka;
   - xiralashtirish yo'q (FR-E10): akkaunt ko'radigan hamma narsa aniq qoladi.
 - **FR-R2. HTML.** Offline ishlaydigan bitta papkali sayt: mundarija va lokal qidiruv (JS indeks).
-- **FR-R3. PDF.** Playwright `page.pdf()` orqali: A4, sahifa raqamlari. WeasyPrint ishlatilmaydi, chunki Windows'da GTK talab qiladi.
+- **FR-R3. PDF.** Playwright `page.pdf()` orqali: A4, sahifa raqamlari. Yozishdan oldin hamma rasm yuklanadi; birortasi ochilmasa, xato beriladi (rasmsiz PDF chiqmaydi). WeasyPrint ishlatilmaydi, chunki Windows'da GTK talab qiladi.
 - **FR-R4. DOCX.** python-docx orqali: sarlavha uslublari, rasmlar va izohlar, mundarija maydoni.
 - **FR-R5. Qamrov hisoboti** `coverage_report.html` ko'rinishida.
 - **FR-R6. Odam o'qiydigan ko'rinish** (barcha yo'riqnomalar uchun umumiy qoida):
@@ -316,7 +316,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   | Rejim | Kiritiladi | Rollar | Test akkauntlar |
   |---|---|---|---|
   | 1. Sayt linki + admin login (kodsiz) | URL, admin login va paroli, admin panel manzili (ixtiyoriy) | admin panelining «yangi foydalanuvchi» formasidan | admin panelida vosita yaratadi |
-  | 2. Sayt linki + bitta rolning login va paroli | URL, rol nomi, shu rol egasining logini va paroli (admin kerak emas); loyiha yaratilganda akkaunt «Test akkauntlar» ga o'zi yoziladi | formada berilgan bitta rol (adminga o'xshash bo'lsa rad etiladi) | egasi bergan akkaunt; saytda hech narsa yaratilmaydi, tozalash kerak emas |
+  | 2. Sayt linki + bitta rolning login va paroli | URL, rol nomi, shu rol egasining logini va paroli (admin kerak emas); loyiha yaratilganda akkaunt «Test akkauntlar» ga o'zi yoziladi | formada berilgan bitta rol (adminga o'xshash bo'lsa rad etiladi) | egasi bergan akkaunt (haqiqiy odamniki bo'lishi mumkin): formalar to'ldirilib rasmga olinadi, lekin **yuborilmaydi**; PUT, PATCH va DELETE so'rovlari saytga bormaydi (`ExploreOptions.read_only`). Faqat kirish va qidirish tugmalari bosiladi. Saytda hech narsa yaratilmaydi, tozalash kerak emas |
   | 3. Kod + sayt linki | kod papkasi yo'li, URL | koddan | o'zi ro'yxatdan o'tadi yoki sayt egasi beradi |
   | 4. Kod + sayt linki + admin login | kod papkasi yo'li, URL, admin login va paroli, admin panel manzili (ixtiyoriy) | koddan; admin panelidagi rol bilan moslanadi | admin panelida vosita yaratadi |
 
@@ -327,7 +327,8 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Admin panel manzili ixtiyoriy: bo'sh qolsa, vosita odatiy manzillarni (`/admin/`, `/dashboard`, `/panel` ...) sinaydi, so'ng admin sifatida saytga kirib uning havolalaridan panelni topadi. Pochta formada yo'q: dastur Mailpit'ni o'zi topadi, topilmasa pochtasiz ishlaydi; u faqat sayt ro'yxatdan o'tishda email tasdiqlashni so'rasa kerak.
   - Qo'llab-quvvatlanadigan admin panellar: Django admin (aniq qadamlar), «yangi foydalanuvchi» formasi va o'chirish tugmasi bor oddiy panel; boshqalarida Ollama agenti xuddi shu cheklovlar ichida ishlaydi.
 
-- **FR-L14. «Internetdan uzish».** Har sahifaning tepasida shu nomli belgi bor. Standart holatda u **belgilangan**; dastur har ishga tushganda va yangi brauzer seansida ochilganda yana belgilangan holatga qaytadi (ish yoki tekshiruv ketayotgan bo'lsa, brauzerni qayta ochish uni uzmaydi). Belgilanganda dastur faqat shu kompyuter va ichki tarmoq (private IP) bilan ishlaydi. Internetdagi sayt uchun yo'riqnoma kerak bo'lsa, foydalanuvchi belgini olib tashlaydi.
+- **FR-L14. «Internetdan uzish».** Har sahifaning tepasida shu nomli belgi bor. Standart holatda u **belgilangan**; dastur har ishga tushganda va odam uni yangi brauzer seansida ochganda yana belgilangan holatga qaytadi (ish yoki tekshiruv ketayotgan bo'lsa, brauzerni qayta ochish uni uzmaydi). Belgilanganda dastur faqat shu kompyuter va ichki tarmoq (private IP) bilan ishlaydi. Internetdagi sayt uchun yo'riqnoma kerak bo'lsa, foydalanuvchi belgini olib tashlaydi.
+  - Ikkinchi marta ishga tushirish (port band bo'lsa) ishlayotgan dasturga tegmaydi. Dastur yopilganda qolib ketgan ish va tekshiruv keyingi ishga tushishda to'xtagan deb belgilanadi.
   - Holat `var/internet.on` faylida (fayl yo'q — uzilgan); veb-server, worker va ishlayotgan ish o'zgarishni darhol ko'radi.
   - Uzilganda brauzerning har bir so'rovi `url_guard` da, dasturning o'z ulanishlari audit hook'da to'xtatiladi; service worker'lar o'chiq; internetdagi Ollama ham rad etiladi.
   - Internetdagi sayt uchun «Tekshirish» yoki «Ishga tushirish» bosilsa, ish boshlanmaydi va nima qilish kerakligi aytiladi.

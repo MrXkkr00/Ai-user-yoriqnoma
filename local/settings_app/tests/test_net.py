@@ -17,6 +17,7 @@ from yoriqnoma_core.safety.url_guard import HostGuard, UrlBlocked, check_url
 from yoriqnoma_local import net
 
 pytestmark = pytest.mark.django_db
+OPEN = {"Sec-Fetch-Mode": "navigate"}  # what a browser says when a person opens a page
 PUBLIC = "http://93.184.216.34/"
 
 
@@ -90,13 +91,17 @@ def test_settings_refuse_an_ollama_on_the_internet(client: Any, guarded: None) -
 
 
 def test_every_new_entry_starts_cut_off(client: Any) -> None:
-    client.get("/")
-    client.post("/internet/", {})
-    client.get("/settings/")
-    assert net.online()  # the same visit: the user's choice stays
     from django.test import Client
 
-    Client().get("/")  # the browser was closed and the program opened again
+    client.get("/", headers=OPEN)
+    client.post("/internet/", {})
+    client.get("/settings/", headers=OPEN)
+    assert net.online()  # the same visit: the user's choice stays
+    Client().get("/")  # a health check
+    Client().get("/favicon.ico")
+    Client().get("/system-status/", headers={"Sec-Fetch-Mode": "cors"})
+    assert net.online()
+    Client().get("/", headers=OPEN)  # the browser was closed and the program opened again
     assert not net.online()
 
 
@@ -106,10 +111,10 @@ def test_entry_does_not_cut_a_running_job(client: Any) -> None:
     project = Project.objects.create(name="R", slug="r", mode="account", base_url=PUBLIC)
     net.set_online(True)
     Project.objects.filter(pk=project.pk).update(check_state="running")
-    Client().get("/")
+    Client().get("/", headers=OPEN)
     assert net.online()
     Project.objects.filter(pk=project.pk).update(check_state="done")
-    Client().get("/")
+    Client().get("/", headers=OPEN)
     assert not net.online()
 
 
@@ -131,11 +136,11 @@ def test_a_job_that_died_with_the_computer_does_not_keep_the_internet_on() -> No
     old = middleware.PROCESS_STARTED - timedelta(days=20)
     Run.objects.filter(pk=run.pk).update(started_at=old, created_at=old)
     net.set_online(True)
-    Client().get("/")
+    Client().get("/", headers=OPEN)
     assert not net.online()
     Run.objects.filter(pk=run.pk).update(started_at=timezone.now())
     net.set_online(True)
-    Client().get("/")
+    Client().get("/", headers=OPEN)
     assert net.online()  # this one is really running
 
 
@@ -153,7 +158,41 @@ def test_start_of_the_program_cuts_the_internet(
     monkeypatch.setattr(management, "call_command", lambda *a, **k: None)
     monkeypatch.setattr("yoriqnoma_local.health.all_checks", lambda host: [])
     monkeypatch.setattr(launcher, "serve", lambda port: None)
+    monkeypatch.setattr(launcher, "already_running", lambda port: False)
     launcher.main(["--no-browser", "--no-worker"])
     assert not net.online()
     project.refresh_from_db()
     assert project.check_state == "failed" and "qayta bosing" in project.check_error
+    assert run_status(project) == []
+
+
+def run_status(project: Project) -> list[str]:
+    return list(project.runs.values_list("status", flat=True))
+
+
+def test_start_ends_jobs_that_died_with_the_program() -> None:
+    from projects.admin_access import roles_blueprint
+    from runs.models import Run
+    from yoriqnoma_local import launcher
+
+    project = Project.objects.create(name="Q", slug="q", mode="account", base_url=PUBLIC)
+    version = _new_version(project, roles_blueprint(project, []), "discovered")
+    for status in ("running", "waiting_input", "queued", "done"):
+        Run.objects.create(
+            project=project, blueprint=version, output="full", status=status, run_dir="x"
+        )
+    launcher.stop_dead_work()
+    assert sorted(run_status(project)) == ["done", "failed", "failed", "queued"]
+    assert "Davom ettirish" in Run.objects.filter(status="failed")[0].error
+
+
+def test_second_start_leaves_the_running_program_alone(
+    monkeypatch: pytest.MonkeyPatch, settings: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from yoriqnoma_local import launcher
+
+    net.set_online(True)
+    monkeypatch.setattr(launcher, "already_running", lambda port: True)
+    monkeypatch.setattr(launcher, "serve", lambda port: pytest.fail("started twice"))
+    launcher.main(["--no-browser"])
+    assert net.online() and "allaqachon ishlayapti" in capsys.readouterr().out

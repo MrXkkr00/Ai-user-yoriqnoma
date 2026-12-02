@@ -20,7 +20,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--list-roles", action="store_true", help="rol variantlarini ko'rsatish"
         )
-        parser.add_argument("--formats", default="html,pdf,docx", help="+ tour, gif")
+        parser.add_argument("--formats", default="html,pdf,docx,pptx", help="+ tour, gif")
         parser.add_argument(
             "--previous", type=int, help="yangilanadigan ish raqami: changelog.md tuziladi"
         )

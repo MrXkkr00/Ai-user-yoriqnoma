@@ -376,3 +376,21 @@ async def test_picture_shows_all_the_account_sees(tmp_path: Path) -> None:
 
     clean = Image.open(tmp_path / "capture" / state.images["clean"]).convert("RGB")
     assert clean.tobytes() == Image.open(io.BytesIO(plain)).convert("RGB").tobytes()
+
+
+def test_a_wide_page_of_the_role_does_not_let_an_admin_link_into_the_text(tmp_path: Path) -> None:
+    from yoriqnoma_core.explorer.capture import Capturer
+    from yoriqnoma_core.safety.policy_engine import glob_to_regex
+
+    capturer = Capturer(
+        tmp_path,
+        ledger(),
+        [],
+        2000,
+        None,
+        text_patterns=[glob_to_regex(p) for p in ("/manage", "/admin", "/admin/*", "/x/:id")],
+        role_patterns=[glob_to_regex(p) for p in ("/:slug", "/x/new", "/orders/:id")],
+    )
+    assert not capturer._role_page("/manage") and not capturer._role_page("/admin")
+    assert capturer._role_page("/katalog") and capturer._role_page("/orders/5")
+    assert capturer._role_page("/x/new") and not capturer._role_page("/x/7")

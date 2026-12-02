@@ -27,8 +27,8 @@
   <div class="grid three">
     <label class="card option"><input type="radio" name="output" value="full" checked>
       <strong>To'liq yo'riqnoma</strong><p class="small">Lokal, Ollama bilan. HTML, PDF, DOCX, PPTX. Taxminan 5–30 daqiqa.</p></label>
-    <label class="card option"><input type="radio" name="output" value="blueprint">
-      <strong>Blueprint (server A uchun)</strong><p class="small">Faqat blueprint.json — darhol. Serverga o'zingiz yuklaysiz.</p></label>
+    {% if not project.discovers_site %}<label class="card option"><input type="radio" name="output" value="blueprint">
+      <strong>Blueprint (server A uchun)</strong><p class="small">Faqat blueprint.json — darhol. Serverga o'zingiz yuklaysiz.</p></label>{% endif %}
     <label class="card option"><input type="radio" name="output" value="bundle">
       <strong>Bundle (server A' uchun)</strong><p class="small">Sayt o'rganiladi, bundle.zip tayyorlanadi (ichki tarmoqdagi sayt uchun).</p></label>
   </div>

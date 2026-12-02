@@ -44,6 +44,7 @@ from yoriqnoma_core.pipeline import (
     run_render,
     run_write,
 )
+from yoriqnoma_core.safety.url_guard import UrlBlocked
 from yoriqnoma_core.writer.providers import OllamaProvider
 from yoriqnoma_core.writer.providers.base import ProviderError
 from yoriqnoma_core.writer.providers.ollama import DEFAULT_MODEL
@@ -381,6 +382,7 @@ def explore_options(
         mailbox_target=mailbox_dir,
         allow_private=True,  # the local app may study a site on 127.0.0.1 (TZ SEC-10)
         headless=True,
+        read_only=project.mode == "account",  # a real person's login: nothing is sent
         device_scale_factor=2.0,  # sharp images in the manual (2x)
         pseudonym_key=SecretBytes(pseudonym_key()),
         run_id=Path(run.run_dir).name,
@@ -447,7 +449,7 @@ def fetch_site_file(url: str) -> str | None:
     """A JS file or source map of the studied site (mode 1 discovery)."""
     import httpx
 
-    from yoriqnoma_core.safety.url_guard import UrlBlocked, check_url
+    from yoriqnoma_core.safety.url_guard import check_url
 
     try:
         check_url(url, allow_private=True)
@@ -785,6 +787,11 @@ def execute_run(run_id: int) -> Run:
         run.refresh_from_db()
         _finish(run, "failed", str(exc))
         log(run, "error", str(exc))
+    except UrlBlocked as exc:
+        run.refresh_from_db()
+        text = f"Sayt ochilmadi: {exc}." + ("" if net.online() else f" {net.OFF_HINT}")
+        _finish(run, "failed", text)
+        log(run, "error", text)
     except Exception as exc:  # noqa: BLE001 - shown on the run page, never silent
         run.refresh_from_db()
         _finish(run, "failed", f"{type(exc).__name__}: {exc}")

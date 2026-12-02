@@ -28,12 +28,16 @@ LOADING_WORDS = (
     r"(?:yuklanmoqda|yuklanyapti|yuklanayapti|kuting|kutib turing|loading|please wait|"
     r"загрузка|загружается|подождите)"
 )
-# "Masala yuklanmoqda…": with dots it is a loading sign; the word alone may be a status name
-LOADING_TEXT = re.compile(rf"(?i){LOADING_WORDS}\s*(?:\.{{2,}}|…)")
+# "Masala yuklanmoqda…": a short text that ends with the word and dots. The word alone may be
+# a status name, and inside a longer text or code (print("Loading...")) it is content.
+_SIGN = rf"(?:[^\s\"]+\s+){{0,4}}{LOADING_WORDS}\s*(?:\.{{2,}}|…)"
+LOADING_TEXT = re.compile(
+    rf"(?im)^\s*- (?:(?!code\b)[a-z]+: \"?{_SIGN}\"?|(?!code\b)[a-z]+ \"{_SIGN}\".*)\s*$"
+)
 
 READY_JS = r"""
 (words) => {
-  const strongRe = new RegExp(words + '\\s*(?:\\.{2,}|…)', 'i');
+  const strongRe = new RegExp('^(?:\\S+\\s+){0,4}' + words + '\\s*(?:\\.{2,}|…)$', 'i');
   const weakRe = new RegExp('^' + words + '$', 'i');
   const shown = (el) => {
     const r = el.getBoundingClientRect();
@@ -53,6 +57,7 @@ READY_JS = r"""
     if (!t || t.length > 60 || !n.parentElement) continue;
     if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'OPTION'].includes(n.parentElement.tagName))
       continue;
+    if (n.parentElement.closest('code, pre, [contenteditable], [class*="editor" i]')) continue;
     if (strongRe.test(t)) { if (shown(n.parentElement)) strong.push(t); }
     else if (weakRe.test(t) && shown(n.parentElement)) weak.push(t);
   }

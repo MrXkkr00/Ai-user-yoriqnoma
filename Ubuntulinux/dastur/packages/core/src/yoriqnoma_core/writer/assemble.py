@@ -61,6 +61,9 @@ NAV_ROLES = {"link"}
 H1 = re.compile(r'heading "((?:[^"\\]|\\.)*)"\s*\[level=1\]')
 INNER_HEADING = re.compile(r'heading "((?:[^"\\]|\\.)*)"\s*\[level=[23]\]')
 RECORD_NUMBER = re.compile(r"\s*\d+\s*%|^[\d.]+\s*[-–.)]?\s*|\s*\(\d[^)]*\)")
+LABEL_START = re.compile(r"^[^\w«“\"'(]+")
+LABEL_NUMBER = re.compile(r"^\d{1,2}\s+(?=[A-ZА-ЯЎҚҒҲ])")  # «2 Vazifalar»: its place in a list
+LABEL_NOTE = re.compile(r"\s*\([^)]*\d+\s*%[^)]*\)$")
 PROGRESS = re.compile(r"\s*\d+\s*%$")  # «Amaliy topshiriqlar 0%»: the user's progress, not a name
 NO_RECORD = re.compile(r"(?i)topilmadi|not found|не найден")
 RECORD_TAIL = re.compile(r"\s*#\d+.*$")
@@ -95,6 +98,16 @@ CANNOT = re.compile(
 )
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 OMITTED_REASON = "asosiy funksiyalar ro'yxatiga kirmadi (yo'riqnoma {pages} varoqdan oshmasin)"
+
+
+def clean_label(label: str) -> str:
+    """A menu label without arrows, pictures, list numbers and the user's progress.
+
+    «← 1.1-mashg'ulot (80% kerak)» -> «1.1-mashg'ulot», «2 Vazifalar 0%» -> «Vazifalar».
+    """
+    text = LABEL_NOTE.sub("", PROGRESS.sub("", label.strip()))
+    text = LABEL_START.sub("", text)
+    return LABEL_NUMBER.sub("", text).strip() or label.strip()
 
 
 def page_heading(state: State | None) -> str | None:
@@ -199,7 +212,7 @@ class ManualBuilder:
         self.nav: dict[str, str] = {}
         for n in bp.nav:  # the shortest label of a page: the others are cards and notices
             path, label = n.get("path", ""), n.get("label", "")
-            label = PROGRESS.sub("", label)
+            label = clean_label(label)
             if label and (path not in self.nav or len(label) < len(self.nav[path])):
                 self.nav[path] = label
         # a link in the menu of only a page or two is a card or a path line, not a menu item
@@ -241,6 +254,13 @@ class ManualBuilder:
         self.site_titles |= {t for t, paths in pages_of_heading.items() if len(paths) >= 3}
         self.site_titles |= {normalize_uz(v) for v in capture.test_values if len(v) >= 3}
         self.titles = {p: t for p, t in self.titles.items() if not self.generic(t)}
+        # «Algoritmlar O'quv platformasi»: the site's name after the page's own one
+        ends = sorted({s.title.strip() for s in capture.states if s.title}, key=len, reverse=True)
+        for path, label in list(self.nav.items()):
+            for end in ends:
+                if self.generic(end) and label.endswith(end) and len(label) > len(end) + 3:
+                    self.nav[path] = label.removesuffix(end).strip(" -–—|:") or label
+                    break
         flow_titles: dict[str, int] = {}
         for flow in bp.flows:
             base = normalize_uz(BUTTON_PREFIX.sub("", flow.title))
@@ -434,8 +454,6 @@ class ManualBuilder:
         if answer and flow.action == "view":
             self.page_purposes.setdefault(self.flow_path(flow), purpose)
         notes = [kept for n in (answer.notes if answer else []) if (kept := only_can(n))]
-        if result.stopped_at_confirm:
-            notes.append(tpl.STOPPED_NOTE)
         return Article(
             flow_id=flow.id,
             title=title,
@@ -767,6 +785,16 @@ class ManualBuilder:
             faq=faq,
         )
         manual.coverage = compute(self.bp, self.capture, manual)
+        manual.coverage.items += [
+            CoverageItem(
+                kind="stopped",
+                key=self.display_title(f, self._states_of(results[f.id])),
+                covered=True,
+                reason=results[f.id].reason or tpl.STOPPED_NOTE,
+            )
+            for f in verified
+            if results[f.id].stopped_at_confirm
+        ]
         for flow in self.ordered(failed):
             reason = results[flow.id].reason or "sabab yozilmagan"
             title = self.display_title(flow, self._states_of(results[flow.id]))

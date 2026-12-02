@@ -10,6 +10,17 @@ from playwright.async_api import async_playwright
 
 from yoriqnoma_schemas import Manual
 
+# The HTML loads pictures only when they are scrolled to; a page that is printed is never
+# scrolled, so without this the PDF may have no pictures at all.
+LOAD_PICTURES = """
+async () => {
+  const pictures = Array.from(document.images);
+  for (const p of pictures) p.loading = 'eager';
+  await Promise.all(pictures.map(p => p.decode().catch(() => null)));
+  return pictures.filter(p => !p.complete || !p.naturalWidth).map(p => p.getAttribute('src'));
+}
+"""
+
 
 async def _pdf(index: Path, out: Path, title: str) -> Path:
     async with async_playwright() as pw:
@@ -18,6 +29,9 @@ async def _pdf(index: Path, out: Path, title: str) -> Path:
         await page.goto(index.resolve().as_uri())
         await page.emulate_media(media="print")
         await page.wait_for_load_state("load")
+        missing = await page.evaluate(LOAD_PICTURES)
+        if missing:  # never silent: a manual without its pictures is not a manual
+            raise RuntimeError(f"PDF uchun rasm ochilmadi: {', '.join(map(str, missing[:3]))}")
         await page.pdf(
             path=str(out),
             format="A4",

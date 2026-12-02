@@ -20,12 +20,14 @@ redirect, the page it lands on, or ``id`` in a JSON answer).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Request, Response, Route
 
 from yoriqnoma_core.safety.sso import trusted_decision
@@ -129,14 +131,15 @@ class ProvisionGuard:
             except Exception:  # noqa: BLE001 - binary body: no form fields to look at
                 body = ""
             allowed, rule = self.decide(request.method, request.url, request.resource_type, body)
-        if not allowed:
-            entry = f"{request.method} {urlsplit(request.url).path}: {rule}"
-            self.log.append(entry)
-            if self.on_block:
-                self.on_block(entry)
-            await route.abort("blockedbyclient")
-            return
-        await route.continue_()
+        with contextlib.suppress(PlaywrightError):  # the page was closed meanwhile
+            if not allowed:
+                entry = f"{request.method} {urlsplit(request.url).path}: {rule}"
+                self.log.append(entry)
+                if self.on_block:
+                    self.on_block(entry)
+                await route.abort("blockedbyclient")
+                return
+            await route.continue_()
 
     async def on_response(self, response: Response) -> None:
         """Learn ids of what an allowed create request made."""

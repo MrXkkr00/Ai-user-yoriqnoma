@@ -67,7 +67,7 @@ uv run pytest -m llm                               # lokalda Ollama, serverda Cl
 3. **O'rganilayotgan saytning bazasiga hech qachon ulanilmaydi.**
    - `packages/scanner` va `packages/core` da hech qanday DB drayveri yoki ORM yo'q. Buni har bir dasturdagi `tests/test_no_db_drivers.py` tekshiradi.
    - Django dasturlarining **o'z** bazasi bor: lokalda SQLite, serverda PostgreSQL. Ular faqat dasturning o'z ma'lumotlari uchun ishlatiladi.
-4. **Xavfli amallar cheklangan.** O'chirish, bekor qilish va status o'zgartirish faqat test akkauntlar o'zi yaratgan obyektlar ustida bajariladi; menejer kabi rollar boshqalarning yozuvlarini ko'rsa ham, ularni o'zgartirmaydi. Production'da faqat tasdiqlash oynasigacha boriladi. To'lov faqat sandbox rejimda.
+4. **Xavfli amallar cheklangan.** O'chirish, bekor qilish va status o'zgartirish faqat test akkauntlar o'zi yaratgan obyektlar ustida bajariladi; menejer kabi rollar boshqalarning yozuvlarini ko'rsa ham, ularni o'zgartirmaydi. Production'da faqat tasdiqlash oynasigacha boriladi. To'lov faqat sandbox rejimda. Lokal 2-rejimda akkaunt haqiqiy odamniki: hech qanday forma yuborilmaydi (`read_only`).
 5. **Captcha avtomatik yechilmaydi.**
 6. **Har bir tashqi URL `yoriqnoma_core.safety.url_guard` dan o'tadi.** Serverda `allow_private=False` majburiy.
 7. **LLM chaqiruvlari faqat `LLMProvider` interfeysi orqali.** Testlarda `FakeProvider` ishlatiladi.

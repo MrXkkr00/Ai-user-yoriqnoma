@@ -625,3 +625,25 @@ def test_html_shows_local_time_and_pdf_images_are_small(tmp_path: Path) -> None:
     assert not (result.out_dir / "html" / "images" / "print").exists()
     pdf = result.files["pdf"]
     assert pdf.read_bytes().startswith(b"%PDF") and pdf.stat().st_size > 0
+
+
+def test_pdf_has_every_picture_of_the_manual(tmp_path: Path) -> None:
+    """Pictures load when scrolled to; the printed page is never scrolled."""
+    from PIL import Image
+
+    from yoriqnoma_core.render.pdf import html_to_pdf
+
+    run = make_run(tmp_path)
+    manual, _ = asyncio.run(write_manual(run, FakeProvider()))
+    colours = [(200, 30, 30), (30, 200, 30), (30, 30, 200)]
+    for i, colour in enumerate(colours):
+        Image.new("RGB", (600, 400), colour).save(tmp_path / f"p{i}.png")
+    gap = "<div style='height:9000px'></div>"  # far below what a browser window shows
+    page = "".join(f"{gap}<img loading=lazy src=p{i}.png>" for i in range(3))
+    index = tmp_path / "page.html"
+    index.write_text(f"<!doctype html><body>{page}", encoding="utf-8")
+    pdf = html_to_pdf(index, tmp_path / "out.pdf", manual)
+    assert pdf.read_bytes().count(b"/Subtype /Image") == 3
+    (tmp_path / "p2.png").unlink()
+    with pytest.raises(RuntimeError, match=r"p2\.png"):
+        html_to_pdf(index, tmp_path / "out.pdf", manual)

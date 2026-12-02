@@ -69,7 +69,14 @@ class Capturer:
         return self.forbidden_patterns if self.text_patterns is None else self.text_patterns
 
     def _role_page(self, path: str) -> bool:
-        return any(re.match(p, path) for p in self.role_patterns)
+        """The role's own page, unless a narrower rule forbids it («/:slug» and «/manage»)."""
+
+        def width(patterns: list[str]) -> int:
+            found = [p.count("[^/]*") + 5 * p.count(".*") for p in patterns if re.match(p, path)]
+            return min(found, default=99)
+
+        own = width(self.role_patterns)
+        return own < 99 and own < width(self.text_forbidden())
 
     def next_id(self) -> str:
         self._counter = max(self._counter, len(self.states)) + 1

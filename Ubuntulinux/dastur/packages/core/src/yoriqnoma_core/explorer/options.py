@@ -31,6 +31,9 @@ class ExploreOptions(BaseModel):
     allow_private: bool = False  # True only in the local app (site may be on 127.0.0.1)
     # server on an unverified domain (TZ SEC-9): guest pages only, no sign-up, no forms
     passive: bool = False
+    # the account belongs to a real person (local mode 2): forms are filled in and shown, but
+    # never sent, so nothing on the site changes
+    read_only: bool = False
     headless: bool = True
     viewport: tuple[int, int] = (1280, 800)
     device_scale_factor: float = 1.0  # 2.0: sharp (retina) manual images

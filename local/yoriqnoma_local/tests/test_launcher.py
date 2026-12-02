@@ -18,7 +18,8 @@ def recorded(monkeypatch: pytest.MonkeyPatch, settings: Any) -> dict[str, Any]:
 
     monkeypatch.setattr(management, "call_command", fake_call_command)
     monkeypatch.setattr(launcher, "serve", lambda port: calls.setdefault("port", port))
-    monkeypatch.setattr(launcher, "stop_dead_checks", lambda: None)
+    monkeypatch.setattr(launcher, "stop_dead_work", lambda: None)
+    monkeypatch.setattr(launcher, "already_running", lambda port: False)
     monkeypatch.setattr(launcher, "start_worker", lambda: calls.setdefault("worker", None))
     monkeypatch.setattr(health, "all_checks", lambda host: [])
     monkeypatch.setattr(

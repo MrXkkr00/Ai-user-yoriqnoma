@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from yoriqnoma_core.safety.sso import trusted_decision
 from yoriqnoma_core.safety.url_guard import route_variants, same_origin
-from yoriqnoma_core.text_uz import contains_word
+from yoriqnoma_core.text_uz import contains_word, normalize_uz
 from yoriqnoma_schemas import Policy
 
 STATIC_TYPES = {"stylesheet", "script", "font", "image", "media"}
@@ -26,6 +26,15 @@ ID_SEGMENT = re.compile(r"^(\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}|[0-9a-fA-F]{24}
 
 
 REGEX_SPECIAL = set(".^$+?()[]{}|\\")
+
+
+# a button that only searches or filters a list changes nothing on the site
+SEARCH_WORDS = ("qidir", "izla", "filtr", "filter", "search", "поиск", "найти", "фильтр")
+
+
+def is_search(name: str) -> bool:
+    text = normalize_uz(name)
+    return any(word in text for word in SEARCH_WORDS)
 
 
 def glob_to_regex(pattern: str) -> str:

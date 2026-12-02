@@ -61,7 +61,8 @@ class ScoutKit:
         log: list[BlockedRequest] = []
         guard = HostGuard(allow_private=opts.allow_private)
         session = BrowserSession(
-            opts, lambda: Firewall(engine, ledger, set(), log=log, guard=guard)
+            opts,
+            lambda: Firewall(engine, ledger, set(), log=log, guard=guard, read_only=opts.read_only),
         )
         return cls(
             opts=opts,

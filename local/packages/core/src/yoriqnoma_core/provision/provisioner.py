@@ -12,6 +12,7 @@ so ``cleanup()`` can be repeated later, even after a crash.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -172,12 +173,13 @@ class Provisioner:
     async def close(self) -> None:
         if isinstance(self.adapter, AgentAdminAdapter):
             self.adapter.close()
-        if self._context is not None:
-            await self._context.close()
-        if self._browser is not None:
-            await self._browser.close()
+        for part in (self._context, self._browser):
+            if part is not None:
+                with contextlib.suppress(PlaywrightError):  # what was done stays done
+                    await part.close()
         if self._pw is not None:
-            await self._pw.stop()
+            with contextlib.suppress(PlaywrightError):
+                await self._pw.stop()
 
     def _ready(self) -> tuple[AdminAdapter, Page]:
         if self.adapter is None or self.page is None:

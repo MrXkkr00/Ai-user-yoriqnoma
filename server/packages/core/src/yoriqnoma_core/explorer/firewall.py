@@ -9,6 +9,7 @@ page sees them.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -16,6 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Request, Route
 
 from yoriqnoma_core.explorer.pseudonymize import PrivacyLedger
@@ -42,11 +44,21 @@ class Firewall:
     probe: bool = False
     on_block: Callable[[BlockedRequest], None] | None = None
     guard: HostGuard | None = None
+    read_only: bool = False  # a real person's account: changes never reach the site
 
     def own_ids(self) -> set[str]:
         return {i for ids in self.ledger.own_ids.values() for i in ids}
 
     async def handle(self, route: Route, request: Request) -> None:
+        try:
+            await self._decide(route, request)
+        except PlaywrightError:
+            # the page or the browser was closed while its answer was on the way: Playwright
+            # would raise this error when the browser is closed, and the whole job would fail
+            with contextlib.suppress(PlaywrightError):
+                await route.abort()
+
+    async def _decide(self, route: Route, request: Request) -> None:
         ctx = RequestContext(own_ids=self.own_ids(), collections=self.collections, probe=self.probe)
         blocked_host = await self.guard.check(request.url) if self.guard else None
         if blocked_host is not None:
@@ -56,17 +68,14 @@ class Firewall:
                 request.method, request.url, request.resource_type, ctx
             )
         if not allowed:
-            parts = urlsplit(request.url)
-            blocked = BlockedRequest(
-                method=request.method,
-                url=f"{parts.scheme}://{parts.netloc}{parts.path}",
-                rule=rule,
-                at=datetime.now(UTC),
-            )
-            self.log.append(blocked)
-            if self.on_block:
-                self.on_block(blocked)
+            self._blocked(request, rule)
             await route.abort("blockedbyclient")
+            return
+        if self.read_only and request.method in {"PUT", "PATCH", "DELETE"}:
+            # a page that saves by itself (a switch, the progress of a lesson): it is answered
+            # here, so that it looks as usual and nothing changes on the site
+            self._blocked(request, "read-only: akkaunt egasiniki")
+            await route.fulfill(status=200, json={})
             return
         if (
             not self.probe
@@ -93,6 +102,18 @@ class Firewall:
             await route.fulfill(response=response)
             return
         await route.continue_()
+
+    def _blocked(self, request: Request, rule: str) -> None:
+        parts = urlsplit(request.url)
+        blocked = BlockedRequest(
+            method=request.method,
+            url=f"{parts.scheme}://{parts.netloc}{parts.path}",
+            rule=rule,
+            at=datetime.now(UTC),
+        )
+        self.log.append(blocked)
+        if self.on_block:
+            self.on_block(blocked)
 
     def _patch(self, data: Any, path: str) -> Any:
         if not self.patches:

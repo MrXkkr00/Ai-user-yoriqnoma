@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import argparse
 import os
+import socket
 import subprocess
 import sys
 import threading
 import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
+
+from django.utils import timezone
 
 # Never 0.0.0.0: the local app reads local folders and must not be reachable from
 # the network (CLAUDE.md rule 9). Only the port is configurable.
@@ -45,10 +48,22 @@ def start_worker() -> subprocess.Popen[bytes]:
     )
 
 
-def stop_dead_checks() -> None:
-    """A check that ran when the program was closed cannot be running now."""
-    from projects.models import Project
+def already_running(port: int) -> bool:
+    with socket.socket() as sock:
+        sock.settimeout(1)
+        return sock.connect_ex((HOST, port)) == 0
 
+
+def stop_dead_work() -> None:
+    """A check or a job that ran when the program was closed cannot be running now."""
+    from projects.models import Project
+    from runs.models import Run
+
+    Run.objects.filter(status__in=["running", "waiting_input"]).update(
+        status="failed",
+        error="Ish paytida dastur yopilgan. «Davom ettirish»ni bosing.",
+        finished_at=timezone.now(),
+    )
     Project.objects.filter(check_state="running").update(
         check_state="failed",
         check_error="Tekshiruv paytida dastur yopilgan. «Tekshirish»ni qayta bosing.",
@@ -77,6 +92,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     port = _port_from_env()
+    if already_running(port):  # a second start must not touch what the first one is doing
+        print(
+            f"{port}-port band: dastur allaqachon ishlayapti. Brauzerda oching: http://{HOST}:{port}/"
+        )
+        return
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "yoriqnoma_local.settings")
     if args.dev:
@@ -92,7 +112,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     from yoriqnoma_local import net
 
     net.set_online(False)  # every start begins cut off from the internet (TZ FR-L14)
-    stop_dead_checks()
+    stop_dead_work()
 
     from settings_app.models import AppSettings
     from yoriqnoma_local.health import all_checks

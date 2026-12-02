@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
@@ -14,6 +15,7 @@ from playwright.async_api import (
     Response,
     async_playwright,
 )
+from playwright.async_api import Error as PlaywrightError
 
 from yoriqnoma_core.explorer.firewall import Firewall
 from yoriqnoma_core.explorer.options import ExploreOptions
@@ -57,10 +59,13 @@ class BrowserSession:
             except Exception:  # noqa: BLE001
                 pass
         self.contexts.clear()
+        # what was learned is worth more than a clean goodbye: a closing error is not a failure
         if self._browser is not None:
-            await self._browser.close()
+            with contextlib.suppress(PlaywrightError):
+                await self._browser.close()
         if self._pw is not None:
-            await self._pw.stop()
+            with contextlib.suppress(PlaywrightError):
+                await self._pw.stop()
 
     async def account(self, key: str) -> AccountContext:
         if key in self.contexts:
@@ -111,4 +116,5 @@ class BrowserSession:
         """Drop an account's context (after logout or account deletion)."""
         acc = self.contexts.pop(key, None)
         if acc is not None:
-            await acc.context.close()
+            with contextlib.suppress(PlaywrightError):
+                await acc.context.close()

@@ -252,3 +252,106 @@ def test_glob_patterns_work_in_the_browser_too() -> None:
     assert "(?" not in regex  # no Python-only groups: the pattern also runs as a JS RegExp
     assert re.fullmatch(regex, "/#/contest/7/edit") and not re.fullmatch(regex, "/#/contest/7/8")
     assert re.fullmatch(glob_to_regex("/admin*"), "/admin/users")
+
+
+def test_what_a_click_sends_in_read_only_mode() -> None:
+    """A real person's account (local mode 2): forms are filled in but not sent."""
+    from yoriqnoma_core.explorer.runner import Runner
+    from yoriqnoma_schemas import Flow, Step, Target
+
+    def flow(action: str, *steps: Step) -> Flow:
+        return Flow(
+            id="f", title="t", stage="core", role="r", action=action, source="s", steps=list(steps)
+        )
+
+    def click(name: str, destructive: bool = False, payment: bool = False) -> Step:
+        target = Target(role="button", name=name)
+        return Step(action="click", target=target, destructive=destructive, payment=payment)
+
+    typed = Step(action="fill", target=Target(label="Javob"), data="fake:text")
+    cases = [
+        (flow("submit", typed, click("Javobni yuborish")), 1, True),
+        (flow("submit", typed, click("Saqlash")), 1, True),
+        (flow("submit", typed, click("Qidirish")), 1, False),  # only searches
+        (flow("submit", typed, click("Filtrlarni qo'llash")), 1, False),
+        (flow("login", typed, click("Kirish")), 1, False),
+        (flow("open", click("Batafsil")), 0, False),  # nothing was typed
+        (flow("delete", click("O'chirish", destructive=True)), 0, True),
+        (flow("pay", click("To'lash", payment=True)), 0, True),
+        (flow("submit", typed, click("Saqlash")), 0, False),  # typing itself
+        (flow("submit", click("Saqlash")), 0, True),  # check boxes only
+        (flow("submit", click("Qidirish")), 0, False),
+    ]
+    for f, index, sends in cases:
+        assert Runner._sends(f, index) is sends, f.steps[index]
+
+
+async def test_read_only_changes_never_reach_the_site() -> None:
+    from types import SimpleNamespace
+
+    from yoriqnoma_core.explorer.firewall import Firewall
+    from yoriqnoma_schemas import Policy
+
+    sent: list[str] = []
+
+    class FakeRoute:
+        async def fulfill(self, **kw: object) -> None:
+            sent.append(f"answered {kw.get('status')}")
+
+        async def abort(self, reason: str) -> None:
+            sent.append("aborted")
+
+        async def continue_(self) -> None:
+            sent.append("to the site")
+
+    engine = PolicyEngine(Policy(target_role="user"), "https://s.uz/")
+    ledger = SimpleNamespace(own_ids={})
+    wall = Firewall(engine, ledger, set(), read_only=True)  # type: ignore[arg-type]
+    for method in ("PUT", "PATCH", "DELETE", "POST"):
+        request = SimpleNamespace(
+            method=method, url="https://s.uz/api/progress", resource_type="fetch"
+        )
+        await wall.handle(FakeRoute(), request)  # type: ignore[arg-type]
+    assert sent[:3] == ["answered 200"] * 3 and sent[3] == "to the site"  # POST may be a search
+    assert [b.method for b in wall.log] == ["PUT", "PATCH", "DELETE"]
+
+
+async def test_an_answer_lost_while_closing_does_not_fail_the_job() -> None:
+    """«Browser.close: Response has been disposed»: the site was studied, only the end failed."""
+    from types import SimpleNamespace
+
+    from playwright.async_api import Error
+
+    from yoriqnoma_core.explorer.firewall import Firewall
+    from yoriqnoma_core.explorer.session import BrowserSession
+    from yoriqnoma_schemas import Policy
+
+    class LostAnswer:
+        headers = {"content-type": "application/json"}
+
+        async def json(self) -> None:
+            raise Error("Response has been disposed")
+
+    class ClosedRoute:
+        async def fetch(self) -> LostAnswer:
+            return LostAnswer()
+
+        async def abort(self, reason: str = "") -> None:
+            raise Error("Target closed")
+
+    engine = PolicyEngine(Policy(target_role="user"), "https://s.uz/")
+    wall = Firewall(engine, SimpleNamespace(own_ids={}), set())  # type: ignore[arg-type]
+    request = SimpleNamespace(method="GET", url="https://s.uz/api/x", resource_type="fetch")
+    await wall.handle(ClosedRoute(), request)  # type: ignore[arg-type]
+
+    class Closing:
+        async def close(self) -> None:
+            raise Error("Browser.close: Response has been disposed")
+
+        async def stop(self) -> None:
+            raise Error("already stopped")
+
+    session = BrowserSession.__new__(BrowserSession)
+    session.contexts = {}
+    session._browser = session._pw = Closing()  # type: ignore[assignment]
+    await session.close()

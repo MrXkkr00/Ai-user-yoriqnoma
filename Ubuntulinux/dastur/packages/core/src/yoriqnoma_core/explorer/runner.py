@@ -48,7 +48,7 @@ from yoriqnoma_core.explorer.steps import (
     StoppedAtConfirm,
     describe_step,
 )
-from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine, glob_to_regex
+from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine, glob_to_regex, is_search
 from yoriqnoma_core.safety.url_guard import HostGuard, check_url, route_of, same_origin, site_root
 from yoriqnoma_schemas import (
     BlockedRequest,
@@ -153,7 +153,12 @@ class Runner:
         self.session = BrowserSession(
             opts,
             lambda: Firewall(
-                self.engine, self.ledger, collections, log=self.firewall_log, guard=guard
+                self.engine,
+                self.ledger,
+                collections,
+                log=self.firewall_log,
+                guard=guard,
+                read_only=opts.read_only,
             ),
         )
         self.results: dict[str, FlowResult] = {}
@@ -226,6 +231,19 @@ class Runner:
         tmp = self.progress_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(self.progress_path)
+
+    @staticmethod
+    def _sends(flow: Flow, index: int) -> bool:
+        """Does this click send what was typed or chosen before it (and not only search)?"""
+        step = flow.steps[index]
+        if step.action != "click" or flow.action in {"login", "view", "list"}:
+            return False
+        name = (step.target.name or step.target.label or "") if step.target else ""
+        if step.destructive or step.payment:
+            return True
+        # a form of check boxes alone («Bildirishnomalar» — «Saqlash») has nothing to type
+        typed = any(s.action in {"fill", "select", "check", "upload"} for s in flow.steps[:index])
+        return (typed or flow.action == "submit") and not is_search(name)
 
     def _check_cancel(self) -> None:
         if self.cancel.is_cancelled():
@@ -530,6 +548,9 @@ class Runner:
                     )
                     if not allowed:
                         raise StepFailed(f"siyosat ruxsat bermadi: {why}")
+                if self.opts.read_only and self._sends(flow, i):
+                    target = step.target.describe() if step.target else "-"
+                    raise StoppedAtConfirm(f"{target}: akkaunt egasiniki, forma yuborilmadi")
                 await executor.run(step)
                 prev_action = step.action
                 if self.opts.step_delay_ms:
@@ -543,7 +564,7 @@ class Runner:
             page.remove_listener("response", on_response)
             return result(
                 "verified",
-                f"production: tasdiqlash oynasida to'xtatildi ({exc})",
+                f"oxirgi tugma bosilmadi: {exc}",
                 states,
                 stopped=True,
             )
