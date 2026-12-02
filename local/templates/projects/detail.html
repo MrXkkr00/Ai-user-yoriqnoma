@@ -51,8 +51,8 @@
   <h2>Test akkauntlar</h2>
   <div class="warn small">Test akkauntning o'z ma'lumotlari yo'riqnomada o'zgarmasdan ko'rinadi — unga haqiqiy odamning ma'lumotlarini yozmang.</div>
   {% if accounts %}
-  <table><tr><th>Rol</th><th>Akkaunt</th><th>Login</th><th></th></tr>
-    {% for a in accounts %}<tr><td>{{ a.role }}</td><td>{{ a.alias }}</td><td>{{ a.login }}</td>
+  <table><tr><th>Rol</th><th>Login</th><th></th></tr>
+    {% for a in accounts %}<tr><td>{{ a.role }}</td><td>{{ a.login }}</td>
       <td><form method="post" action="{% url 'account-delete' project.pk a.pk %}">{% csrf_token %}<button class="link" type="submit">o'chirish</button></form></td></tr>{% endfor %}
   </table>
   {% endif %}

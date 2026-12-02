@@ -11,12 +11,13 @@ from projects.forms import AccountForm, ProjectForm, UploadBlueprintForm
 from projects.models import Project, ProjectAccount
 from projects.services import (
     BlueprintError,
+    add_account,
+    delete_account,
     delete_project,
     effective_blueprint,
     raw_blueprint,
     role_options,
     scan_project,
-    set_account,
     set_override,
     unique_slug,
     upload_blueprint,
@@ -124,8 +125,14 @@ def account_add(request: HttpRequest, pk: int) -> HttpResponse:
     form = AccountForm(request.POST)
     if form.is_valid():
         d = form.cleaned_data
-        set_account(project, d["role"], d["alias"], d["login"], d["password"])
-        messages.success(request, f"«{d['role']}» uchun {d['alias']} akkaunt saqlandi.")
+        if add_account(project, d["role"], d["login"], d["password"]):
+            messages.success(request, f"«{d['role']}» uchun akkaunt saqlandi.")
+        else:
+            messages.error(
+                request,
+                f"«{d['role']}» uchun ikkita akkaunt bor, bundan ko'pi kerak emas. "
+                "Almashtirish uchun avval bittasini o'chiring.",
+            )
     else:
         messages.error(request, "Akkaunt ma'lumotlari to'liq emas.")
     return redirect("project-detail", pk)
@@ -133,7 +140,7 @@ def account_add(request: HttpRequest, pk: int) -> HttpResponse:
 
 @require_POST
 def account_delete(request: HttpRequest, pk: int, account_id: int) -> HttpResponse:
-    get_object_or_404(ProjectAccount, pk=account_id, project_id=pk).delete()
+    delete_account(get_object_or_404(ProjectAccount, pk=account_id, project_id=pk))
     return redirect("project-detail", pk)
 
 

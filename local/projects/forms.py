@@ -223,7 +223,6 @@ class ProjectForm(_ProjectFormBase):
 
 class AccountForm(forms.Form):
     role = forms.CharField(label="Rol", max_length=60)
-    alias = forms.ChoiceField(label="Akkaunt", choices=[("A", "A"), ("B", "B")])
     login = forms.CharField(label="Login yoki email", max_length=200)
     password = forms.CharField(label="Parol", widget=forms.PasswordInput, max_length=200)
 

@@ -11,7 +11,7 @@ import pytest
 from projects.admin_access import roles_blueprint
 from projects.forms import ProjectForm
 from projects.models import BlueprintVersion, Project
-from projects.services import _new_version, delete_project
+from projects.services import _new_version, accounts_for, delete_project
 from runs.models import Run
 from runs.services import DeleteBlocked, delete_run, remove_run_folder
 from yoriqnoma_core.provision.base import classify_role
@@ -161,3 +161,27 @@ def test_delete_views(client: Any, tmp_path: Path, settings: Any) -> None:
     assert not Run.objects.filter(pk=run.pk).exists() and not run_dir.exists()
     assert client.post(f"/projects/{project.pk}/delete/").status_code == 302
     assert not Project.objects.filter(pk=project.pk).exists()
+
+
+def test_app_picks_the_account_slot(client: Any) -> None:
+    project = Project.objects.create(name="Akk", slug="akk", mode="code", base_url="https://a.uz")
+    url = f"/projects/{project.pk}/accounts/"
+
+    def add(login: str, password: str = "p") -> None:
+        client.post(url, {"role": "manager", "login": login, "password": password})
+
+    def slots() -> dict[str, str]:
+        return {a.alias: a.login for a in project.accounts.all()}
+
+    add("bir")
+    add("ikki")
+    assert slots() == {"A": "bir", "B": "ikki"}
+    add("ikki", "yangi")  # the same login: only its password changes
+    assert slots() == {"A": "bir", "B": "ikki"}
+    assert accounts_for(project)["manager"]["B"] == ("ikki", "yangi")
+    add("uch")  # a third account is refused, nothing is overwritten
+    assert slots() == {"A": "bir", "B": "ikki"}
+    first = project.accounts.get(alias="A")
+    client.post(f"/projects/{project.pk}/accounts/{first.pk}/delete/")
+    assert slots() == {"A": "ikki"}  # the one that is left becomes the main account
+    assert 'name="alias"' not in client.get(f"/projects/{project.pk}/").content.decode()

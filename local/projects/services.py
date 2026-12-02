@@ -71,6 +71,28 @@ def set_account(project: Project, role: str, alias: str, login: str, password: s
     )
 
 
+def add_account(project: Project, role: str, login: str, password: str) -> bool:
+    """Save a role's account; the app picks the slot: the role's first account is A, the second B.
+
+    The same login again only changes its password. False: the role already has two accounts.
+    """
+    used = {a.alias: a.login for a in project.accounts.filter(role=role)}
+    same = [alias for alias, old in used.items() if old == login]
+    free = same or [alias for alias in ("A", "B") if alias not in used]
+    if not free:
+        return False
+    set_account(project, role, free[0], login, password)
+    return True
+
+
+def delete_account(account: ProjectAccount) -> None:
+    """Delete an account; a role's remaining account becomes its main one (A)."""
+    rest = ProjectAccount.objects.filter(project=account.project, role=account.role)
+    account.delete()
+    if not rest.filter(alias="A").exists():
+        rest.filter(alias="B").update(alias="A")
+
+
 def accounts_for(project: Project) -> dict[str, dict[str, tuple[str, str]]]:
     """role -> alias -> (login, password). Passwords are decrypted only in memory."""
     out: dict[str, dict[str, tuple[str, str]]] = {}

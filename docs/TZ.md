@@ -272,7 +272,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - kod papkasining yo'li (3- va 4-rejimda majburiy, 1-rejimda yo'q);
   - admin login, paroli (Fernet bilan shifrlangan) va admin panel manzili (1- va 4-rejimda; manzil ixtiyoriy);
   - base URL (lokal dasturda muhit har doim production: xavfli amallar tasdiqlash oynasigacha boriladi, formada tanlov yo'q);
-  - test akkauntlar — rol bo'yicha (FR-RL4);
+  - test akkauntlar — rol bo'yicha (FR-RL4); A yoki B ekani so'ralmaydi: rolning birinchi akkaunti A, ikkinchisi B bo'ladi, o'sha login qayta kiritilsa paroli yangilanadi;
   - pochta formada so'ralmaydi: dastur o'zi tanlaydi — kompyuterda Mailpit ishlayotgan bo'lsa (`127.0.0.1:8025`, `YORIQNOMA_MAILPIT_URL`) shuni oladi, bo'lmasa pochtasiz ishlaydi (tasdiqlash xatlari o'qilmaydi); `manage.py scan --mailbox` bilan berilgani ustun;
   - til.
 - **FR-L4. Rol va natija turini tanlash.** Har bir ishni boshlashda foydalanuvchi maqsadli rol(lar)ni variantlardan tanlaydi (FR-RL3) va uchta natija turidan birini tanlaydi:
