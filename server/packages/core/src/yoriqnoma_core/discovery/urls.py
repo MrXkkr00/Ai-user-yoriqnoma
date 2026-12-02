@@ -6,6 +6,7 @@ import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from yoriqnoma_core.safety.url_guard import hash_route, route_of
+from yoriqnoma_core.text_uz import normalize_uz
 
 ID_RE = re.compile(r"^(\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27,}|[0-9a-fA-F]{24,})$")
 # long hyphenated words with a number or many parts look like slugs of single items
@@ -54,6 +55,12 @@ def family_of(path: str) -> str | None:
     parts = [":n" if any(c.isdigit() for c in s) else s for s in path.split("/")]
     # the first word of the address names the section, it is not a record
     return "/".join(parts) if ":n" in parts and any(s and s not in "#!:n" for s in parts) else None
+
+
+def without_numbers(label: str) -> str:
+    """«← 1.4-mashg'ulot (80% kerak)» -> «mashg'ulot»."""
+    text = re.sub(r"\([^)]*\d[^)]*\)|\d+\s*%|[\d.]*\d", " ", normalize_uz(label))
+    return re.sub(r"[^\w']+", " ", text).strip()
 
 
 def origin(url: str) -> str:

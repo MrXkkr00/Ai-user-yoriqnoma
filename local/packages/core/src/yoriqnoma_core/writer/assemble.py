@@ -11,13 +11,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from yoriqnoma_core.discovery.urls import family_of
 from yoriqnoma_core.explorer.ready import LOADING_TEXT
 from yoriqnoma_core.explorer.session import path_template
 from yoriqnoma_core.safety.url_guard import route_of
 from yoriqnoma_core.text_uz import normalize_uz
 from yoriqnoma_core.writer import templates_uz as tpl
 from yoriqnoma_core.writer.coverage import compute
-from yoriqnoma_core.writer.duplicates import common_elements, group, screen_of, segments
+from yoriqnoma_core.writer.duplicates import (
+    CARD_LABEL,
+    MENU_PAGES,
+    common_elements,
+    group,
+    screen_of,
+    segments,
+)
 from yoriqnoma_core.writer.tasks import TaskRunner
 from yoriqnoma_core.writer.validate import known_set
 from yoriqnoma_schemas import (
@@ -52,6 +60,9 @@ SECTIONS: list[tuple[str, str]] = [
 NAV_ROLES = {"link"}
 H1 = re.compile(r'heading "((?:[^"\\]|\\.)*)"\s*\[level=1\]')
 INNER_HEADING = re.compile(r'heading "((?:[^"\\]|\\.)*)"\s*\[level=[23]\]')
+RECORD_NUMBER = re.compile(r"\s*\d+\s*%|^[\d.]+\s*[-–.)]?\s*|\s*\(\d[^)]*\)")
+PROGRESS = re.compile(r"\s*\d+\s*%$")  # «Amaliy topshiriqlar 0%»: the user's progress, not a name
+NO_RECORD = re.compile(r"(?i)topilmadi|not found|не найден")
 RECORD_TAIL = re.compile(r"\s*#\d+.*$")
 CONTACT = re.compile(r"@|\d[\d\s()+-]{6,}")  # an e-mail or a phone number is not a menu item
 # "«Saqlash» — Arizalar": the button part of a form flow's title
@@ -188,8 +199,16 @@ class ManualBuilder:
         self.nav: dict[str, str] = {}
         for n in bp.nav:  # the shortest label of a page: the others are cards and notices
             path, label = n.get("path", ""), n.get("label", "")
+            label = PROGRESS.sub("", label)
             if label and (path not in self.nav or len(label) < len(self.nav[path])):
                 self.nav[path] = label
+        # a link in the menu of only a page or two is a card or a path line, not a menu item
+        # (an older blueprint does not say: then every link counts as a menu item)
+        self.menu = {
+            n["path"]: self.nav[n["path"]]
+            for n in bp.nav
+            if n.get("path") in self.nav and int(n.get("pages") or MENU_PAGES) >= MENU_PAGES
+        }
         # the site's own menu order: the order a person meets the functions in
         self.nav_order: dict[str, int] = {}
         for n in bp.nav:
@@ -535,6 +554,9 @@ class ManualBuilder:
             if any(ERROR_PAGE.search(s.aria) for s in states):
                 self.omitted.append((titles[flow.id], "sayt xato sahifasini ko'rsatdi (404/403)"))
                 continue
+            if flow.action == "view" and states and self.no_record(flow, states[-1]):
+                self.omitted.append((titles[flow.id], "sahifadagi yozuv topilmadi"))
+                continue
             if results[flow.id].state_ids and not states:
                 self.omitted.append((titles[flow.id], "sahifa to'liq yuklanmagan"))
                 continue
@@ -582,14 +604,26 @@ class ManualBuilder:
                     self.kept_paths.add(path_template(route_of(state.url)))
         return [f for f in usable if f.id in keep]
 
+    def no_record(self, flow: Flow, state: State) -> bool:
+        """The page of a record that does not exist: it says so and offers nothing.
+
+        An empty list is not such a page: it has its table, fields or a place in the menu.
+        """
+        path = self.flow_path(flow)
+        if path in self.menu or len(segments(path)) < 2 or not NO_RECORD.search(state.aria):
+            return False
+        if re.search(r"^\s*- (?:table|grid|heading)\b", state.aria, re.M):
+            return False
+        return not any(el.kind in {"input", "select"} for el in state.elements)
+
     def one_of_each(self, flows: list[Flow], results: dict[str, FlowResult]) -> list[Flow]:
         """Functions that mean the same are written once; the others go to the report."""
         common = common_elements(list(self.states.values()))
         screens = []
         for flow in flows:
             path = self.flow_path(flow)
-            menu = self.nav.get(path) if path else None
-            screen = screen_of(flow, path, self._states_of(results[flow.id]), menu, common)
+            label = self.menu.get(path) if path else None
+            screen = screen_of(flow, path, self._states_of(results[flow.id]), label, common)
             # what people do with an object (view, pay, cancel) is never merged with another
             if screen is not None and not flow.entity:
                 screens.append(screen)
@@ -598,9 +632,20 @@ class ManualBuilder:
             keeper, rest = members[0], members[1:]
             if not rest:
                 continue
-            records = [m for m in members if m.head and not m.menu and m.flow.action == "view"]
+            label = self.nav.get(keeper.path, "")
+            # all of them records: numbered addresses, or neighbours outside the menu
+            records = [
+                m
+                for m in members
+                if m.head
+                and m.flow.action == "view"
+                and (not m.menu or family_of(m.path) is not None)
+            ]
             if len(records) == len(members) and len({m.path for m in members}) > 1:
-                name = self.section_name("/" + segments(keeper.path)[0] + "/:id")
+                # «4-mashg'ulot» stands for all of them: «Mashg'ulot»
+                own = RECORD_NUMBER.sub("", label).strip(" .-–—:()").capitalize()
+                name: str | None = own if 3 <= len(own) <= CARD_LABEL else None
+                name = name or self.section_name("/" + segments(keeper.path)[0] + "/:id")
                 if name:
                     self.record_flows[keeper.flow.id] = name
             title = self.display_title(keeper.flow, self._states_of(results[keeper.flow.id]))

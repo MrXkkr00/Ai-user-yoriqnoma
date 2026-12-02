@@ -273,7 +273,10 @@ def build(
         entity.created_by = [role] if "create" in entity.actions else []
     nav = list(guest.nav)
     for item in member.nav if member else []:
-        if item not in nav:
+        known = [n for n in nav if (n["path"], n["label"]) == (item["path"], item["label"])]
+        if known:  # the role sees the whole menu: its count is the right one
+            known[0].update(item)
+        else:
             nav.append(item)
     # «/#/» is the page known as «/#»: a menu item must carry the page's own path
     nav = [{**n, "path": template_path(n["path"])} if n["path"].endswith("/") else n for n in nav]

@@ -61,6 +61,10 @@ def _png(path: Path) -> None:
     Image.new("RGB", (640, 400), "white").save(path)
 
 
+def letters(i: int) -> str:
+    return chr(97 + i) if i < 26 else letters(i // 26 - 1) + chr(97 + i % 26)
+
+
 def make_site(tmp: Path, groups: dict[str, int], special: dict[str, str] | None = None) -> Path:
     """A site whose menu has ``groups`` (segment -> number of pages), all titled «Sayt».
 
@@ -111,11 +115,16 @@ def make_site(tmp: Path, groups: dict[str, int], special: dict[str, str] | None 
     )
     for head, count in groups.items():
         for i in range(count):
-            path = f"/{head}/p{i}"
+            word = letters(i)  # a number would make the pages records of one kind
+            path = f"/{head}/p{word}"
             kind = special.get(path, "")
-            label = f"{head.title()}Page{i}List" if kind == "technical" else f"{head} {i}-ro'yxat"
+            label = (
+                f"{head.title()}PageNo{word}List"
+                if kind == "technical"
+                else f"{head} {word}-ro'yxat"
+            )
             nav.append({"label": label, "path": path})
-            fid = f"user.page.{head}_p{i}"
+            fid = f"user.page.{head}_p{word}"
             flows.append(
                 Flow(
                     id=fid,
@@ -177,26 +186,26 @@ def test_functions_are_named_after_the_menu_not_the_site(tmp_path: Path) -> None
     manual = _write(make_site(tmp_path, {"docs": 3}))
     core = next(s for s in manual.sections if s.stage == "core")
     assert [a.title for a in core.articles] == [
-        "docs 0-ro'yxat",
-        "docs 1-ro'yxat",
-        "docs 2-ro'yxat",
+        "docs a-ro'yxat",
+        "docs b-ro'yxat",
+        "docs c-ro'yxat",
     ]
     assert all(SITE not in a.title for s in manual.sections for a in s.articles)
 
 
 def test_error_screens_are_left_out_and_reported(tmp_path: Path) -> None:
-    manual = _write(make_site(tmp_path, {"docs": 3}, {"/docs/p1": "404"}))
-    assert "user.page.docs_p1" not in _articles(manual, "core")
+    manual = _write(make_site(tmp_path, {"docs": 3}, {"/docs/pb": "404"}))
+    assert "user.page.docs_pb" not in _articles(manual, "core")
     omitted = [i for i in manual.coverage.items if i.kind == "omitted"]
     assert [(i.key, i.reason) for i in omitted] == [
-        ("docs 1-ro'yxat", "sayt xato sahifasini ko'rsatdi (404/403)")
+        ("docs b-ro'yxat", "sayt xato sahifasini ko'rsatdi (404/403)")
     ]
-    assert all(e.path != "/docs/p1" for e in manual.reference)
+    assert all(e.path != "/docs/pb" for e in manual.reference)
 
 
 def test_many_functions_fit_the_page_budget_in_menu_order(tmp_path: Path) -> None:
     groups = {"dashboard": 2, "docs": 70, "info": 60, "reports": 3}
-    special = {"/info/p0": "technical", "/docs/p0": "empty"}
+    special = {"/info/pa": "technical", "/docs/pa": "empty"}
     manual = _write(make_site(tmp_path, groups, special))
     room = function_room(MAX_PAGES)
     assert room == min((MAX_PAGES - FIXED_PAGES) * ARTICLES_PER_PAGE, MAX_FUNCTIONS)
@@ -206,11 +215,11 @@ def test_many_functions_fit_the_page_budget_in_menu_order(tmp_path: Path) -> Non
     # every menu group is in the manual, the small ones whole
     for head in groups:
         assert any(f".{head}_" in fid for fid in core)
-    assert {f"user.page.reports_p{i}" for i in range(3)} <= set(core)
+    assert {f"user.page.reports_p{letters(i)}" for i in range(3)} <= set(core)
     # an empty list and an untranslated menu name give way to the others
-    assert "user.page.docs_p0" not in core and "user.page.info_p0" not in core
+    assert "user.page.docs_pa" not in core and "user.page.info_pa" not in core
     # the site's menu order
-    nav = [f"user.page.{h}_p{i}" for h, n in groups.items() for i in range(n)]
+    nav = [f"user.page.{h}_p{letters(i)}" for h, n in groups.items() for i in range(n)]
     assert core == [fid for fid in nav if fid in core]
     omitted = [i for i in manual.coverage.items if i.kind == "omitted"]
     assert len(omitted) == sum(groups.values()) - len(core)
@@ -236,7 +245,7 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     from pptx import Presentation
     from pptx.enum.shapes import MSO_SHAPE_TYPE
 
-    run = make_site(tmp_path, {"docs": 3, "reports": 2}, {"/docs/p1": "404"})
+    run = make_site(tmp_path, {"docs": 3, "reports": 2}, {"/docs/pb": "404"})
     _write(run)
     result = build(run, {"pptx"})
     manual = load_json(run / "manual.json", Manual)
@@ -252,7 +261,7 @@ def test_slides_one_function_each_with_one_picture(tmp_path: Path) -> None:
     ]
     assert pictures.count(1) == functions and set(pictures) == {0, 1}
     texts = " ".join(sh.text_frame.text for s in slides for sh in s.shapes if sh.has_text_frame)
-    assert "docs 2-ro'yxat" in texts and re.search(rf"\b{SITE}\b", texts) is None
+    assert "docs c-ro'yxat" in texts and re.search(rf"\b{SITE}\b", texts) is None
     assert "Qamrov" not in texts and "gemma" not in texts.lower()
     # only what the role can do: the sections with functions and the reference table,
     # numbered without gaps; a section the site has nothing for is not in the deck
@@ -298,9 +307,9 @@ def test_the_manual_a_person_reads_has_no_developer_details(tmp_path: Path) -> N
     path = run / "capture" / "capture.json"
     capture = load_json(path, CaptureRun)
     for result in capture.flows:  # a check that failed: its technical reason is for the developer
-        if result.flow_id == "user.page.docs_p1":
+        if result.flow_id == "user.page.docs_pb":
             result.status = "failed"
-            result.reason = "2-qadam (expect_url /docs/p1): kutilgan sahifa ochilmadi"
+            result.reason = "2-qadam (expect_url /docs/pb): kutilgan sahifa ochilmadi"
     save_json(path, capture)
     manual = _write(run)
     html = (build(run, {"html"}).files["html"]).read_text(encoding="utf-8")

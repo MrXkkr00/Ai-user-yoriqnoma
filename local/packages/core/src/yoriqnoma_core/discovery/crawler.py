@@ -20,7 +20,14 @@ from playwright.async_api import Page, Response
 
 from yoriqnoma_core.discovery.forms import FORMS_JS
 from yoriqnoma_core.discovery.network_infer import ApiCall, json_key_names
-from yoriqnoma_core.discovery.urls import clean_url, family_of, path_of, same_site, template_path
+from yoriqnoma_core.discovery.urls import (
+    clean_url,
+    family_of,
+    path_of,
+    same_site,
+    template_path,
+    without_numbers,
+)
 from yoriqnoma_core.explorer.options import CancelToken
 from yoriqnoma_core.safety.policy_engine import PolicyEngine
 
@@ -30,7 +37,8 @@ PAGE_INFO_JS = r"""
   const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 400).map(a => ({
     href: a.getAttribute('href'),
     text: text(a).slice(0, 80),
-    nav: !!a.closest('nav, header, [role=navigation], aside'),
+    nav: !!a.closest('nav, header, [role=navigation], aside') &&
+      !a.closest('[class*="breadcrumb" i], [class*="crumb" i], [aria-label*="breadcrumb" i]'),
   }));
   const scripts = Array.from(document.scripts).map(s => s.src).filter(Boolean).slice(0, 40);
   const hasPassword = !!document.querySelector('input[type=password]');
@@ -41,8 +49,9 @@ PAGE_INFO_JS = r"""
 """
 
 
+MIN_PAGES = 10
+FAMILY_MENU = 12  # so many numbered menu items with names of their own are separate pages
 FAMILY_SAMPLES = 3  # pages opened of one family of numbered addresses («/problem/m1-l2/p3»)
-FAMILY_MENU = 12  # as many numbered menu items are still separate functions
 
 
 @dataclass
@@ -91,7 +100,8 @@ async def crawl(
     queue: deque[str] = deque()
     queued: set[str] = set()
     families: dict[str, int] = {}
-    menu_family: dict[str, set[str]] = {}
+    family_names: dict[str, dict[str, str]] = {}  # family -> path -> menu name without numbers
+    nav_pages: dict[tuple[str, str], set[str]] = {}  # menu link -> pages that show it
     for url in [base_url, *start]:
         clean = clean_url(url, base_url)
         if clean and clean not in queued:
@@ -130,9 +140,10 @@ async def crawl(
                 result.skipped.append(f"{path}: robots.txt")
                 continue
             family = family_of(path) if ":" not in tpl else None
-            if family is not None and not (
-                path in menu_family.get(family, set()) and len(menu_family[family]) <= FAMILY_MENU
-            ):
+            names = family_names.get(family or "", {})
+            named = path in names and len(names) <= FAMILY_MENU
+            named = named and list(names.values()).count(names[path]) == 1
+            if family is not None and not named:
                 if families.get(family, 0) >= FAMILY_SAMPLES:
                     result.skipped.append(f"{path}: {family} turidagi sahifa, namunasi olingan")
                     continue
@@ -180,14 +191,21 @@ async def crawl(
                     continue
                 if link.get("nav") and link.get("text"):
                     entry = {"label": str(link["text"]), "path": path_of(target)}
-                    if entry not in result.nav:
+                    key = (entry["path"], entry["label"])
+                    if key not in nav_pages:
                         result.nav.append(entry)
+                    nav_pages.setdefault(key, set()).add(tpl)
                     group = family_of(entry["path"])
                     if group is not None:
-                        menu_family.setdefault(group, set()).add(entry["path"])
+                        family_names.setdefault(group, {}).setdefault(
+                            entry["path"], without_numbers(entry["label"])
+                        )
                 if target not in queued:
                     queued.add(target)
                     queue.append(target)
     finally:
         page.remove_listener("response", on_response)
+    if opened >= MIN_PAGES:  # on a small site a menu item may stand on one page
+        for item in result.nav:
+            item["pages"] = str(len(nav_pages[item["path"], item["label"]]))
     return result

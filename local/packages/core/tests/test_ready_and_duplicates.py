@@ -118,6 +118,8 @@ def test_records_of_one_kind_are_one_function() -> None:
         _page("f2", "/#/fan/sia", "Sun'iy intellekt", _el("button", "1-mavzu: " + "y" * 50)),
         _page("r", "/#/ratings", "Reyting"),
     ]
+    for page in pages[2:4]:  # the same sentences around different records
+        page[2][0].aria += "\n- text: Keyingi dars 80% dan so'ng ochiladi"
     assert _groups(pages) == [{"p1", "p2"}, {"f1", "f2"}, {"r"}]
 
 
@@ -141,3 +143,58 @@ def test_a_form_replaces_the_view_of_its_own_screen() -> None:
         _page("mi", "/mi", "Bosh"),
     ]
     assert _groups(pages) == [{"view", "form"}, {"home", "mi"}]
+
+
+def test_the_same_work_in_another_place_is_one_function() -> None:
+    work = [_el("button", n) for n in ("Nusxa olish", "Maslahat 1", "Tekshirish")]
+    code = _el("input", "Kod")
+    pages = [
+        _page("l1", "/lesson/m1-l1", "Kirish", _el("button", "Boshlash")),
+        _page("l2", "/lesson/m2-l4", "Saralash", _el("input", "Javob"), _el("button", "Ok")),
+        _page("task", "/problem/x", "Masala", *work, code),
+        _page("practice", "/lesson/m1-l1/practice", "Amaliy", *work, code, _el("button", "Reja")),
+        _page("home", "/", "Bosh"),
+    ]
+    # a link with a number in it is a record, even when it stands in a menu
+    menu = {"/lesson/m1-l1": "1-mashg'ulot", "/lesson/m2-l4": "4-mashg'ulot"}
+    assert _groups(pages, menu) == [{"l1", "l2"}, {"task", "practice"}, {"home"}]
+
+
+def test_sign_in_form_is_compared_before_signing_in() -> None:
+    login, path, first = _page("login", "/", "Kirish", _el("input", "Login"), action="login")
+    _, _, after = _page("after", "/", "Fanlarim", _el("button", "A"), _el("button", "B"))
+    pages = [
+        (login, path, first + after),
+        _page("home", "/#", "Fanlarim", _el("button", "A"), _el("button", "B")),
+        _page("guest", "/login", "Kirish", _el("input", "Login")),
+    ]
+    assert _groups(pages) == [{"home"}, {"login", "guest"}]
+
+
+def test_reports_and_lists_that_only_look_alike_stay_separate() -> None:
+    """Many business sites: one layout, one set of filter fields, different tables."""
+    tools = [_el("button", n) for n in ("Excel", "Qo'shish", "Tozalash")] + [_el("input", "Sana")]
+    pages = []
+    for head in ("reports", "documents", "info", "cases"):
+        for name in ("staff", "money"):
+            page = _page(f"{head}.{name}", f"/{head}/{name}", "Tizim nomi", *tools)
+            page[2][0].aria += f'\n- columnheader "{head} {name}"'
+            pages.append(page)
+    apart = [{f.id} for f, _, _ in pages]
+    assert _groups(pages) == apart  # not in the menu
+    assert _groups(pages, {p: f"{p[1:]} ro'yxati" for _, p, _ in pages}) == apart
+    for page in pages:  # nothing loaded in the tables: an empty page proves nothing
+        page[2][0].aria = '- heading "Tizim nomi" [level=1]'
+    assert _groups(pages, {p: f"{p[1:]} ro'yxati" for _, p, _ in pages}) == apart
+
+
+def test_numbered_menu_items_with_names_of_their_own_stay_separate() -> None:
+    excel = _el("button", "Excel")
+    pages = [
+        _page("a", "/report/form1", "Xodimlar", excel),
+        _page("b", "/report/form2", "Moliya", excel),
+        _page("c", "/report/form3", "Bemorlar", excel),
+    ]
+    menu = {"/report/form1": "1-shakl. Xodimlar", "/report/form2": "2-shakl. Moliya"}
+    menu["/report/form3"] = "3-shakl. Bemorlar"
+    assert _groups(pages, menu) == [{"a"}, {"b"}, {"c"}]
