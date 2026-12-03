@@ -1,0 +1,22 @@
+<section class="card" id="chat" {% if chat_busy %}hx-get="{% url 'run-chat' run.pk %}" hx-trigger="every 2s" hx-target="#chat" hx-select="#chat" hx-swap="outerHTML"{% endif %}>
+  <div class="card-head">
+    <div>
+      <h2>Natijani o'zgartirish</h2>
+      <p>Nimani o'zgartirish kerakligini yozing. Faqat shu natija o'zgaradi.</p>
+    </div>
+    {% if can_undo and not chat_busy %}
+    <button class="secondary" type="button" hx-post="{% url 'run-chat' run.pk %}" hx-vals='{"kind": "undo"}' hx-target="#chat" hx-select="#chat" hx-swap="outerHTML">Oxirgisini qaytarish</button>
+    {% endif %}
+  </div>
+  {% if chat %}
+  <div class="chat-list">
+    {% for m in chat %}<div class="bubble {{ m.author }} {% if m.author == "bot" %}{{ m.state }}{% endif %}">{{ m.text }}</div>{% endfor %}
+    {% if chat_busy %}<div class="typing">Bajarilmoqda, fayllar ham yangilanadi</div>{% endif %}
+  </div>
+  {% endif %}
+  {% if chat_error %}<div class="note bad">{{ chat_error }}</div>{% endif %}
+  <form class="chat-form" hx-post="{% url 'run-chat' run.pk %}" hx-target="#chat" hx-select="#chat" hx-swap="outerHTML">
+    <textarea name="text" rows="2" maxlength="2000" required placeholder="Masalan: «Arizalar» bo'limidagi 2-qadamni olib tashla" aria-label="So'rov" {% if chat_busy %}disabled{% endif %}></textarea>
+    <button type="submit" {% if chat_busy %}disabled{% endif %}>Yuborish</button>
+  </form>
+</section>

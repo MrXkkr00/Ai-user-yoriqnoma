@@ -269,29 +269,34 @@ def check_error_message(exc: Exception) -> str:
 
 
 def account_blueprint(project: Project) -> BlueprintVersion:
-    """Mode 2: the one role the owner gave an account for (pages come from the site later)."""
+    """Mode 2: the roles the owner gave accounts for (pages come from the site later)."""
     from projects.admin_access import roles_blueprint
     from yoriqnoma_core.provision.base import classify_role
 
-    name = project.account_role.strip()
-    if not name:
-        raise BlueprintError("Rol nomi berilmagan: loyihani tahrirlab, rol nomini yozing")
-    # the name is only a title (the given account decides); an admin-like account is stopped
-    # later by the privilege check
-    candidate = classify_role(name, name, "loyiha formasi", "role")
-    candidate.kind = "role"
-    candidate.reason = "loyiha formasida berilgan nom"
-    bp = roles_blueprint(project, [candidate])
+    accounts = list(project.accounts.filter(alias="A").order_by("pk"))
+    if not accounts:
+        raise BlueprintError("Rol berilmagan: loyihani tahrirlab, rol, login va parolni yozing")
+    candidates = []
+    for account in accounts:
+        # the name is only a title (the given account decides); an admin-like account is
+        # stopped later by the privilege check
+        label = account.label or account.role
+        candidate = classify_role(label, account.role, "loyiha formasi", "role")
+        candidate.id = account.role
+        candidate.kind = "role"
+        candidate.reason = "loyiha formasida berilgan rol"
+        candidate.source = "form"
+        candidates.append(candidate)
+    bp = roles_blueprint(project, candidates)
     bp.generator = "yoriqnoma-local account"
     for info in bp.roles:
-        if info.id == candidate.id:
-            info.reason = "loyiha formasida berilgan rol"
-            info.source = "form"
+        if info.kind == "role":
             info.description = (
-                "Berilgan akkaunt bilan kiriladi; sahifa va vazifalar ish boshlanganda "
-                "saytning o'zidan o'rganiladi"
+                "Berilgan akkaunt bilan kiriladi; sahifa va vazifalar saytning o'zidan o'rganiladi"
             )
-    return _new_version(project, bp, "discovered", stats={"account_role": candidate.id})
+    return _new_version(
+        project, bp, "discovered", stats={"account_roles": [c.id for c in candidates]}
+    )
 
 
 def check_project(project: Project) -> BlueprintVersion | None:

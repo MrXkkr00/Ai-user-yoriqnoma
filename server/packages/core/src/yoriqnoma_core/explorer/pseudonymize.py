@@ -218,6 +218,8 @@ class PrivacyLedger:
             kind = kind_for_key(key)
             if kind in {"email", "phone"} and normalize_value(kind, value) in own:
                 return True
+            if kind == "name" and value.startswith("Sinov ") and value in self.datagen.own_values:
+                return True  # a record the run has made itself
         return False
 
     @staticmethod

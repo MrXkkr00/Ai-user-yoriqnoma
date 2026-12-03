@@ -1,6 +1,6 @@
 # Texnik topshiriq: AI_user_yoriqnoma
 
-Versiya 1.2 · 2026-11-10 (ikki Django dasturi: Lokal va Server; lokal dasturda to'rt rejim, FR-L13)
+Versiya 1.3 · 2026-12-03 (bir nechta rol ketma-ket, yozuv yaratib o'chirish FR-E13, sayt kamchiliklari FR-E14, natija chati FR-W9, kodli rejimlar interfeysda yashirilgan FR-L16)
 
 ## 1. Umumiy ma'lumot
 
@@ -205,6 +205,14 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
 - **FR-E11. Chiqish:** `capture/` papkasi (`capture.json` + `images/`) va `bundle.zip`.
 - **FR-E12. Davom ettirish (resume).** To'xtab qolgan ish bajarilgan flow'larni qayta bajarmaydi.
 
+- **FR-E13. Rol ishlarini bajarib ko'rish** (`make_records`; lokal 1- va 2-rejim). Vosita rol qila oladigan yozuvlarni haqiqatan yaratadi, o'zgartiradi va o'chiradi, har qadam yo'riqnomaga kiradi.
+  - Topish: saytning bo'sh formasi bor sahifalari va «Qo'shish», «Yangi», «Yaratish» tugmasi ochadigan formalar. Tugma sinab ko'rilayotganda saytni o'zgartiradigan so'rovlar to'xtatiladi (`Firewall.hold`).
+  - **Yuborilmaydigan formalar**: boshqa odamlarga boradigan (xabar, murojaat, shikoyat, ariza, izoh, e'lon, taklif, «Yuborish» tugmasi), to'lov va buyurtma, akkaunt, parol, profil, sozlama, foydalanuvchi, rol, import, fayl talab qiladigan. Ular avvalgidek to'ldirilib rasmga olinadi, xolos. Matn maydoni yo'q forma ham yuborilmaydi (yozuvni keyin tanib bo'lmaydi).
+  - Har yozuvda noyob qiymat bor («Sinov 48213»). Vosita faqat shu qiymat turgan qator yoki sahifadagi tugmani bosadi; bir turdagi ikkita tugma bo'lsa, bosmaydi. PUT, PATCH va DELETE faqat shu yozuvning id'siga o'tadi.
+  - O'chirish: rasmlar olib bo'lingach, ish tugashidan oldin; xato va bekor qilishda ham. Ikkita yozuvda o'chirish tugmasi topilmasa, boshqa yozuv yaratilmaydi.
+  - Ro'yxat `made.json` da (parolsiz), forma yuborilishidan oldin yoziladi. O'chmagani ish sahifasida ko'rinadi, «Tozalashni qayta urinish» va `manage.py cleanup --run <id>` bor. Loyiha formasidagi belgi bilan o'chirib qo'yiladi.
+- **FR-E14. Sayt kamchiliklari.** O'rganish davomida ko'ringan xatolar `problems.json` ga yig'iladi va loyiha sahifasining pastida ko'rsatiladi (jiddiy, o'rtacha, kichik; joyi va nima qilish kerakligi bilan). Faqat dalili bor narsa yoziladi: 5xx va 404 javoblar, JavaScript xatolari, yuklanmagan yoki sekin sahifa, ochilmagan rasm, nomsiz tugma va maydon, tarjima qilinmagan kalit, sahifaga sig'maslik, http manzil, himoyasiz cookie, begona bo'lim havolasi, saqlanmagan yoki o'chmagan yozuv, tasdiqsiz o'chirish, bajarilmagan vazifa. Manzillar shablon ko'rinishida, matn shaxsiy ma'lumot niqobidan o'tadi. Yo'riqnoma, capture va bundle'ga kirmaydi.
+
 ### 4.3. Yozuvchi — `core.writer` (FR-W)
 
 - **FR-W1. Provider interfeysi:** `OllamaProvider` (lokal dastur), `ClaudeProvider` (server dastur), `FakeProvider` (testlar). Model nomi konfiguratsiyadan olinadi.
@@ -240,6 +248,12 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Foiz hisoblanadi: maqsadli rol yo'llari, formalar, tugmalar, amallar, statuslar bo'yicha.
   - Qamralmaganlar ro'yxati sababi bilan chiqariladi.
 - **FR-W7. Kesh.** Bir xil kirish (holat hash + prompt versiyasi + model) uchun LLM qayta chaqirilmaydi. Kesh fayllarda saqlanadi.
+
+- **FR-W9. Natija chati** (lokal dastur). Tayyor yo'riqnoma sahifasida chat bor: odam nimani o'zgartirish kerakligini yozadi, vosita shu natijaning `manual.json` ini o'zgartirib, fayllarni qayta tayyorlaydi.
+  - Talab faqat shu natijada qoladi: boshqa natijalar, loyihalar va dastur qoidalari o'zgarmaydi. Oldingi talablar shu chat ichida kuchda qoladi.
+  - Mumkin: funksiya matni, qadami, eslatmasi va sarlavhasini o'zgartirish, hamma matnni qayta yozish, funksiyani yoki rasmini olib tashlash, joyini o'zgartirish, so'z almashtirish, bo'lim kirishi, savol-javob, yo'riqnoma nomi, shrift o'lchami, sarlavha rangi; savolga javob.
+  - Model faqat reja va matn beradi; hamma o'zgarishni kod tekshirib qo'llaydi: teg, shaxsiy ma'lumot va admin matni kirmaydi (odam chatda o'zi yozgan aloqa ma'lumoti bundan mustasno). Katta yo'riqnoma 4 tadan funksiya bo'lib yuboriladi.
+  - Har o'zgarishdan oldin nusxa olinadi (`versions/`), «Oxirgisini qaytarish» tugmasi bor. Xato bo'lsa, natija eski holida qoladi.
 
 ### 4.4. Renderer — `core.render` (FR-R)
 
@@ -316,11 +330,12 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   | Rejim | Kiritiladi | Rollar | Test akkauntlar |
   |---|---|---|---|
   | 1. Sayt linki + admin login (kodsiz) | URL, admin login va paroli, admin panel manzili (ixtiyoriy) | admin panelining «yangi foydalanuvchi» formasidan | admin panelida vosita yaratadi |
-  | 2. Sayt linki + bitta rolning login va paroli | URL, rol nomi, shu rol egasining logini va paroli (admin kerak emas); loyiha yaratilganda akkaunt «Test akkauntlar» ga o'zi yoziladi | formada berilgan bitta rol (adminga o'xshash bo'lsa rad etiladi) | egasi bergan akkaunt (haqiqiy odamniki bo'lishi mumkin): formalar to'ldirilib rasmga olinadi, lekin **yuborilmaydi**; PUT, PATCH va DELETE so'rovlari saytga bormaydi (`ExploreOptions.read_only`). Faqat kirish va qidirish tugmalari bosiladi. Saytda hech narsa yaratilmaydi, tozalash kerak emas |
+  | 2. Sayt linki + rollarning login va paroli | URL va har rol uchun: rol nomi, logini, paroli (1 tadan 10 tagacha rol; admin kerak emas) | formada berilgan rollar (adminga o'xshash akkaunt imtiyoz tekshiruvida to'xtatiladi) | egasi bergan akkaunt (haqiqiy odamniki bo'lishi mumkin): `ExploreOptions.read_only`. Formalar to'ldirilib rasmga olinadi, lekin yuborilmaydi; PUT, PATCH va DELETE saytga bormaydi. Istisno faqat FR-E13: vosita o'zi yaratib, o'zi o'chiradigan yozuv |
   | 3. Kod + sayt linki | kod papkasi yo'li, URL | koddan | o'zi ro'yxatdan o'tadi yoki sayt egasi beradi |
   | 4. Kod + sayt linki + admin login | kod papkasi yo'li, URL, admin login va paroli, admin panel manzili (ixtiyoriy) | koddan; admin panelidagi rol bilan moslanadi | admin panelida vosita yaratadi |
 
   - Kodsiz rejimlarda (1, 2) asosiy havoladan tashqari shu saytning bir nechta kirish sahifasini vergul bilan yozish mumkin; vosita ulardan ham boshlab barcha havolalarni ko'rib chiqadi. Formada kodsiz rejimlar birinchi ko'rsatiladi.
+- **Bir nechta rol ketma-ket.** 1-rejimda admin panelidagi, 2-rejimda formadagi rollardan bir nechtasi tanlansa, har biri uchun alohida ish navbatga qo'yiladi va ishlar birin-ketin bajariladi (eng eskisi birinchi). 2-rejimda «Tekshirish» har rol bilan navbatma-navbat kirib o'rganadi; bitta rolda xato bo'lsa, qolganlari davom etadi.
 - «Tekshirish» tugmasi: kod skanerlanadi (3, 4) va admin paneliga kirib rollar o'qiladi (1, 4). Keyin rol variantlardan tanlanadi (FR-RL3), so'ng ish boshlanadi.
   - 1-rejimda sahifa, forma va vazifalar ish boshida saytning o'zidan o'rganiladi (serverning B rejimi bilan bir xil razvedka, LLM — Ollama).
   - Admin login faqat test foydalanuvchilarni yaratish va o'chirish uchun (SEC-18). Ish tugagach — muvaffaqiyatli, xato yoki bekor qilingan bo'lsa ham — vosita yaratgan foydalanuvchilar va ular yaratgan obyektlar o'chiriladi. O'chmagani ish sahifasida ko'rsatiladi, «Tozalashni qayta urinish» tugmasi va `manage.py cleanup --run <id>` bor.
@@ -332,6 +347,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Holat `var/internet.on` faylida (fayl yo'q — uzilgan); veb-server, worker va ishlayotgan ish o'zgarishni darhol ko'radi.
   - Uzilganda brauzerning har bir so'rovi `url_guard` da, dasturning o'z ulanishlari audit hook'da to'xtatiladi; service worker'lar o'chiq; internetdagi Ollama ham rad etiladi.
   - Internetdagi sayt uchun «Tekshirish» yoki «Ishga tushirish» bosilsa, ish boshlanmaydi va nima qilish kerakligi aytiladi.
+- **FR-L16. Interfeys.** Faqat 1- va 2-rejim, to'liq yo'riqnoma natijasi ko'rinadi. Kodli rejimlar (3, 4), blueprint'ni ko'rib chiqish, yuklash va `blueprint.json`, `bundle.zip` natijalari koddan o'chirilmagan, lekin yashirilgan: `YORIQNOMA_CODE=1` (`settings.SHOW_CODE_FEATURES`) ularni qaytaradi; `manage.py` buyruqlari ishlayveradi. Loyiha sahifasi uch qadam: tekshirish, yo'riqnoma (rollar va fayl turlari), natijalar; pastida kamchiliklar (FR-E14). Matn o'lchami to'rtta: 13, 15, 17, 22 px. Yorug' va qorong'i ko'rinish, telefon kengligi.
 - **FR-L15. Ubuntu papkasi (`Ubuntulinux/`).** Lokal dasturning Ubuntu 22.04+ (x86_64) uchun nusxasi: `yuklash.sh` (bir marta), `start.sh` (har safar), `dastur/`, `packets/`. O'rnatish internetsiz va sudo'siz: Python, kutubxonalar, brauzer, tizim kutubxonalari, shriftlar, Ollama va model `packets/` dan olinadi; tizimga hech narsa yozilmaydi. Papka git'da bor, lekin `packets/` fayllarining o'zi yo'q (20 GB): o'rnida nomlari yozilgan `packets/ROYXAT.txt` turadi. Papkani `local/ubuntu/yigish.py` yig'adi va yangilaydi; `dastur/` lokal kodning aynan nusxasi (`local/tests/test_ubuntu_copy.py`). Foydalanuvchi ma'lumoti (`var`) va kalitlar unga ko'chirilmaydi.
 
 
@@ -388,7 +404,7 @@ Lokal dastur blueprint yoki bundle'ni **fayl sifatida** saqlaydi. Uni serverga *
   - Test akkauntlar o'zi yaratmagan obyektga DELETE, PUT yoki PATCH bekor qilinadi.
   - Barcha bloklangan so'rovlar logga yoziladi.
 - **SEC-5. Xavfli amallar.**
-  - O'chirish, bekor qilish, tahrirlash va status o'zgartirish faqat test akkauntlar o'zi yaratgan obyektlarda. Menejer kabi rollar boshqalarning yozuvlarini ko'ra olsa ham, ularni o'zgartirmaydi: kerakli obyektlar avval yordamchi test akkauntda (masalan, test mijoz) yaratiladi va maqsadli rol faqat shular ustida ishlaydi.
+  - O'chirish, bekor qilish, tahrirlash va status o'zgartirish faqat test akkauntlar o'zi yaratgan obyektlarda (haqiqiy saytda o'zi yaratgan yozuvni o'chirish — FR-E13). Menejer kabi rollar boshqalarning yozuvlarini ko'ra olsa ham, ularni o'zgartirmaydi: kerakli obyektlar avval yordamchi test akkauntda (masalan, test mijoz) yaratiladi va maqsadli rol faqat shular ustida ishlaydi.
   - **Production:** faqat tasdiqlash oynasigacha.
   - **To'lov:** faqat sandbox.
   - **Hisobni o'chirish:** eng oxirida va faqat test akkauntda.

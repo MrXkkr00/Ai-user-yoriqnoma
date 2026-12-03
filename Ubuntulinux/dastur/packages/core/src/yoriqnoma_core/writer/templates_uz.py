@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from yoriqnoma_core.safety.making import OWN_RECORD
 from yoriqnoma_schemas import Step
 
 CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
@@ -72,6 +73,8 @@ def step_sentence(step: Step, marker: int | None, page_label: str | None) -> str
         )
     if step.action == "click":
         role = target.role if target else None
+        if step.data == OWN_RECORD:  # its name is the tool's test value, not the reader's
+            return f"Ro'yxatdan kerakli yozuvni oching{mark}."
         if role == "link":
             return f"«{name}» havolasini bosing{mark}."
         if role == "tab":

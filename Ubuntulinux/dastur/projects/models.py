@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings
 from django.db import models
 
 
@@ -10,8 +11,8 @@ class Project(models.Model):
     # What the user has (chosen when the project is made):
     MODES = [
         # shown in this order: the no-code modes first
-        ("admin", "Sayt linki + admin login (kodsiz)"),  # roles and pages from the site
-        ("account", "Sayt linki + bitta rolning login va paroli"),  # one given account
+        ("admin", "Sayt linki + admin login"),  # roles and pages from the site
+        ("account", "Sayt linki + rollarning login va paroli"),  # given accounts, one a role
         ("code", "Kod + sayt linki"),  # accounts of staff roles come from the owner
         ("code_admin", "Kod + sayt linki + admin login"),  # test users through the admin
     ]
@@ -30,7 +31,9 @@ class Project(models.Model):
     admin_path = models.CharField(max_length=200, blank=True)  # "/admin/"; empty: guessed
     # modes without code: more entry pages of the same site, comma-separated
     extra_urls = models.TextField(blank=True)
-    account_role = models.CharField(max_length=60, blank=True)  # mode 2: name of the role
+    account_role = models.CharField(max_length=60, blank=True)  # mode 2: the first role's name
+    # make, change and delete records of its own while the role is studied (TZ FR-E13)
+    make_records = models.BooleanField(default=True)
     # exact sign-in hosts of a single sign-on site ("auth.example.uz"); see core safety/sso.py
     sso_hosts = models.CharField(max_length=300, blank=True)
     check_state = models.CharField(max_length=10, choices=CHECK_STATES, blank=True)
@@ -50,6 +53,15 @@ class Project(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @classmethod
+    def shown_modes(cls, own: str = "") -> list[tuple[str, str]]:
+        """The modes a person may choose; those with code are hidden (settings), but a project
+        that has one keeps it."""
+        numbered = [(key, f"{n}-rejim: {label}") for n, (key, label) in enumerate(cls.MODES, 1)]
+        if settings.SHOW_CODE_FEATURES:
+            return numbered
+        return [m for m in numbered if m[0] in {"admin", "account"} or m[0] == own]
 
     @property
     def uses_admin(self) -> bool:
@@ -89,6 +101,12 @@ class Project(models.Model):
         return hosts
 
     @property
+    def role_names(self) -> list[str]:
+        """Mode 2: the names of the roles whose accounts were given."""
+        names = [a.label or a.role for a in self.accounts.filter(alias="A").order_by("pk")]
+        return names or ([self.account_role] if self.account_role else [])
+
+    @property
     def has_code(self) -> bool:
         return self.mode in {"code", "code_admin"}
 
@@ -103,6 +121,7 @@ class ProjectAccount(models.Model):
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="accounts")
     role = models.CharField(max_length=60)
+    label = models.CharField(max_length=60, blank=True)  # mode 2: the role's name in the manual
     alias = models.CharField(max_length=1, choices=ALIASES, default="A")
     login = models.CharField(max_length=200)
     password_enc = models.BinaryField()  # Fernet, key in var/secret.key

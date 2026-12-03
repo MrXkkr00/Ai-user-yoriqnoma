@@ -49,6 +49,7 @@ FORMS_JS = r"""
         pattern: el.getAttribute('pattern'),
         min: el.getAttribute('min'),
         max: el.getAttribute('max'),
+        filled: !['radio', 'checkbox'].includes(type) && type !== 'select' && !!el.value,
         options: el.tagName === 'SELECT'
           ? Array.from(el.options).map(o => o.text.trim()).filter(Boolean).slice(0, 20)
           : (type === 'radio' ? [el.value] : null),
@@ -82,6 +83,13 @@ REGISTER_WORDS = (
     "зарегистр",
     "hisob yaratish",
 )
+FIXED_VALUES = {
+    "datetime-local": "2026-12-15T10:00",
+    "time": "10:00",
+    "month": "2026-12",
+    "week": "2026-W50",
+    "url": "https://example.com",
+}
 SEARCH_WORDS = ("qidir", "search", "поиск", "izla")
 ROLE_FIELD = re.compile(r"(^|_)(role|type|account_?type|user_?type|kind)$", re.I)
 
@@ -176,6 +184,8 @@ def data_kind(field: FormField) -> str:
         return "fake:number"
     if field.type == "date":
         return "fake:date"
+    if field.type in FIXED_VALUES:
+        return f"literal:{FIXED_VALUES[field.type]}"
     if "username" in name or "login" in name or "foydalanuvchi nomi" in name:
         return "fake:username"
     if any(w in name for w in ("first", "ism")) and "familiya" not in name:

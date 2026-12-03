@@ -9,8 +9,9 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt
+from docx.shared import Cm, Pt, RGBColor
 
+from yoriqnoma_core.render.style import ManualStyle
 from yoriqnoma_schemas import Manual
 
 
@@ -49,7 +50,11 @@ def build_docx(manual: Manual, ctx: dict[str, Any], out: Path) -> Path:
     document = Document()
     style = document.styles["Normal"]
     style.font.name = "Calibri"
-    style.font.size = Pt(12.5)
+    look = ctx.get("style") or ManualStyle()
+    style.font.size = Pt(round(12.5 * look.font_scale * 2) / 2)
+    if look.color:
+        for level in ("Title", "Heading 1", "Heading 2"):
+            document.styles[level].font.color.rgb = RGBColor.from_string(look.color[1:])
     center = WD_ALIGN_PARAGRAPH.CENTER
     document.add_heading(
         f"{manual.project}: foydalanuvchi yo'riqnomasi", level=0

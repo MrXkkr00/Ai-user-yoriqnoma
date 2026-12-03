@@ -57,13 +57,14 @@ def already_running(port: int) -> bool:
 def stop_dead_work() -> None:
     """A check or a job that ran when the program was closed cannot be running now."""
     from projects.models import Project
-    from runs.models import Run
+    from runs.models import Run, RunMessage
 
     Run.objects.filter(status__in=["running", "waiting_input"]).update(
         status="failed",
         error="Ish paytida dastur yopilgan. «Davom ettirish»ni bosing.",
         finished_at=timezone.now(),
     )
+    RunMessage.objects.filter(author="user", state__in=["queued", "running"]).update(state="failed")
     Project.objects.filter(check_state="running").update(
         check_state="failed",
         check_error="Tekshiruv paytida dastur yopilgan. «Tekshirish»ni qayta bosing.",

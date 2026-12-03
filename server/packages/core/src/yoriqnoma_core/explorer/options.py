@@ -34,6 +34,8 @@ class ExploreOptions(BaseModel):
     # the account belongs to a real person (local mode 2): forms are filled in and shown, but
     # never sent, so nothing on the site changes
     read_only: bool = False
+    # make, change and delete records of the run's own with the role's forms (TZ FR-E13)
+    make_records: bool = False
     headless: bool = True
     viewport: tuple[int, int] = (1280, 800)
     device_scale_factor: float = 1.0  # 2.0: sharp (retina) manual images

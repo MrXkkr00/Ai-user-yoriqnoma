@@ -169,6 +169,15 @@ def useful_rules(rules: str | None) -> str:
     return "|".join(keep)
 
 
+def same_place(a: str | None, b: str | None) -> bool:
+    """Two CSS paths that end alike (one may begin at an id, the other is cut short)."""
+    if not a or not b:
+        return False
+    ends = [path.split(" > ")[-3:] for path in (a, b)]
+    length = min(len(end) for end in ends)
+    return ends[0][-length:] == ends[1][-length:]
+
+
 def element_marker(state: State | None, step: Step) -> int | None:
     if state is None or step.target is None:
         return None
@@ -176,10 +185,13 @@ def element_marker(state: State | None, step: Step) -> int | None:
     wanted = [normalize_uz(x) for x in (t.label, t.name) if x]
     if not wanted:
         return None
-    for el in state.elements:
-        name = normalize_uz(el.name)
-        if name in wanted and (t.role is None or el.role == t.role or t.label):
-            return el.marker
+    named = [
+        el
+        for el in state.elements
+        if normalize_uz(el.name) in wanted and (t.role is None or el.role == t.role or t.label)
+    ]
+    if named:  # every row has an «O'chirish»: the one the step has really pressed
+        return next((el for el in named if same_place(el.css, t.css)), named[0]).marker
     for el in state.elements:
         name = normalize_uz(el.name)
         if any(w and (w in name or name in w) for w in wanted if len(w) >= 3):
@@ -261,11 +273,11 @@ class ManualBuilder:
                 if self.generic(end) and label.endswith(end) and len(label) > len(end) + 3:
                     self.nav[path] = label.removesuffix(end).strip(" -–—|:") or label
                     break
-        flow_titles: dict[str, int] = {}
+        flow_titles: dict[str, set[str]] = {}  # what is done with one page's records is one page
         for flow in bp.flows:
             base = normalize_uz(BUTTON_PREFIX.sub("", flow.title))
-            flow_titles[base] = flow_titles.get(base, 0) + 1
-        self.site_titles |= {t for t, n in flow_titles.items() if n >= 3}
+            flow_titles.setdefault(base, set()).add(self.flow_path(flow) or flow.id)
+        self.site_titles |= {t for t, paths in flow_titles.items() if len(paths) >= 3}
 
     # --- helpers ------------------------------------------------------------------
 

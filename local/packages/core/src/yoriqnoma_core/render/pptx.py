@@ -36,7 +36,8 @@ def _rgb(hex_code: str) -> RGBColor:
     return RGBColor.from_string(hex_code)  # type: ignore[no-untyped-call,no-any-return]
 
 
-NAVY = _rgb("1B2A41")
+DEFAULT_NAVY = "1B2A41"
+NAVY = _rgb(DEFAULT_NAVY)
 ACCENT = _rgb("2E86DE")
 PANEL = _rgb("F1F5FA")
 TEXT = _rgb("1C1F24")
@@ -533,6 +534,9 @@ def plan_slides(ctx: dict[str, Any]) -> list[tuple[Any, ...]]:
 def build_pptx(manual: Manual, ctx: dict[str, Any], out: Path, base_url: str | None = None) -> Path:
     """``out`` (.pptx) from the render context (the same sections as the HTML); with
     ``base_url`` the site paths in the steps are links to those pages."""
+    global NAVY
+    color = ctx["style"].color if "style" in ctx else ""  # chosen in the result's chat
+    NAVY = _rgb(color[1:] if color else DEFAULT_NAVY)
     plan = plan_slides(ctx)
     total = 1 + len(plan)
     prs = Presentation()

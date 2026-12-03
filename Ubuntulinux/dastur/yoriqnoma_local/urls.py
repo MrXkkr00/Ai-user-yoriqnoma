@@ -40,6 +40,7 @@ urlpatterns = [
     path("projects/<int:pk>/runs/new/", run_views.run_new, name="run-new"),
     path("runs/<int:pk>/", run_views.run_detail, name="run-detail"),
     path("runs/<int:pk>/status/", run_views.run_status, name="run-status"),
+    path("runs/<int:pk>/chat/", run_views.run_chat, name="run-chat"),
     path("runs/<int:pk>/cancel/", run_views.run_cancel, name="run-cancel"),
     path("runs/<int:pk>/delete/", run_views.run_delete, name="run-delete"),
     path("runs/<int:pk>/resume/", run_views.run_resume, name="run-resume"),

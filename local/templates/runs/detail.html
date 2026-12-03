@@ -1,7 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Ish {{ run.pk }} — {{ run.project.name }}{% endblock %}
+{% block title %}{{ run.role_label|default:"Natija" }} — {{ run.project.name }}{% endblock %}
 {% block content %}
-<a class="back" href="{% url 'project-detail' run.project.pk %}">← {{ run.project.name }}</a>
-<h1>Ish {{ run.pk }}: {{ run.get_output_display }}{% if run.role %} — «{{ run.role }}»{% endif %}</h1>
+<div class="page-head">
+  <div>
+    <a class="back" href="{% url 'project-detail' run.project.pk %}">← {{ run.project.name }}</a>
+    <h1>{% if run.role %}«{{ run.role_label }}» uchun yo'riqnoma{% else %}Natija{% endif %}</h1>
+    <p class="sub">{{ run.created_at|date:"d.m.Y H:i" }}</p>
+  </div>
+  <details class="menu">
+    <summary aria-label="Amallar">{% include "partials/menu_icon.html" %}</summary>
+    <div class="menu-list">
+      <form method="post" action="{% url 'run-open-folder' run.pk %}">{% csrf_token %}<button type="submit">Papkani ochish</button></form>
+      {% if run.status == "done" and run.output == "full" %}
+      <form method="post" action="{% url 'run-update' run.pk %}">{% csrf_token %}<button type="submit" title="Sayt qayta o'rganiladi, yangi natija yaratiladi">Saytdan qayta yangilash</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'run-delete' run.pk %}" onsubmit="return confirm('Bu natija va uning barcha fayllari oʻchirilsinmi? Buni qaytarib boʻlmaydi.');">{% csrf_token %}
+        <button class="danger" type="submit">Natijani o'chirish</button>
+      </form>
+    </div>
+  </details>
+</div>
 {% include "runs/_status.html" %}
 {% endblock %}

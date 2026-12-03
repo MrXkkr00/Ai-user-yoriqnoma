@@ -1,85 +1,109 @@
 {% extends "base.html" %}
 {% block title %}{{ project.name }}{% endblock %}
 {% block content %}
-<a class="back" href="{% url 'home' %}">← Loyihalar</a>
 <div class="page-head">
   <div>
+    <a class="back" href="{% url 'home' %}">← Loyihalar</a>
     <h1>{{ project.name }}</h1>
-    <p class="muted">{{ project.mode_title }} · {{ project.base_url }}{% if project.has_code and project.source_dir %} · <code>{{ project.source_dir }}</code>{% endif %}{% if project.uses_admin %} · admin: {{ project.admin_login }}{% endif %}{% if project.mode == "account" %} · rol: {{ project.account_role }}{% endif %}</p>
+    <p class="sub">{{ project.base_url }}</p>
   </div>
   <div class="actions">
     <a class="button secondary" href="{% url 'project-edit' project.pk %}">Tahrirlash</a>
-    {% if project.has_code and project.source_dir or project.uses_admin or project.mode == "account" %}
-    <form method="post" action="{% url 'project-scan' project.pk %}">{% csrf_token %}<button type="submit">{% if project.uses_admin or project.mode == "account" %}Tekshirish{% else %}Skanerlash{% endif %}</button></form>
-    {% endif %}
+    <details class="menu">
+      <summary aria-label="Amallar">{% include "partials/menu_icon.html" %}</summary>
+      <div class="menu-list">
+        <form method="post" action="{% url 'project-delete' project.pk %}" onsubmit="return confirm('«{{ project.name|escapejs }}» loyihasi va uning barcha fayllari oʻchirilsinmi? Buni qaytarib boʻlmaydi.');">{% csrf_token %}
+          <button class="danger" type="submit">Loyihani o'chirish</button>
+        </form>
+      </div>
+    </details>
   </div>
 </div>
-{% include "projects/_check.html" %}
 
 <section class="card">
-  <h2>Blueprint</h2>
-  {% if version and project.check_state == "running" and not version.stats.pages and project.mode != "code" %}
-    <p class="muted">Tekshiruv tugagach, natija shu yerda o'zi chiqadi.</p>
-  {% elif version %}
-    <p>{{ version.get_source_display }} · {{ version.created_at|date:"Y-m-d H:i" }}
-      {% if version.stats.pages %}· flow'lar: {{ version.stats.flows }} · sahifalar: {{ version.stats.pages }}{% endif %}</p>
-    <div class="actions">
-      <a class="button secondary" href="{% url 'blueprint' project.pk %}">Ko'rib chiqish</a>
-      <a class="button" href="{% url 'run-new' project.pk %}">Ishga tushirish</a>
+  <div class="card-head">
+    <h2>1. Tekshirish</h2>
+    <form method="post" action="{% url 'project-scan' project.pk %}">{% csrf_token %}<button type="submit" {% if usable %}class="secondary"{% endif %} {% if project.check_state == "running" %}disabled{% endif %}>{% if usable %}Qayta tekshirish{% else %}Tekshirish{% endif %}</button></form>
+  </div>
+  {% include "projects/_check.html" %}
+</section>
+
+<section class="card">
+  <h2>2. Yo'riqnoma</h2>
+  {% if usable and project.check_state != "running" %}
+  <form method="post" action="{% url 'run-new' project.pk %}" class="stack">
+    {% csrf_token %}<input type="hidden" name="output" value="full">
+    <p class="muted">Qaysi rol uchun tayyorlansin? Bir nechta rol tanlansa, ketma-ket tayyorlanadi.</p>
+    <div class="choices">
+      {% for o in usable %}
+      <label class="choice"><input type="checkbox" name="roles" value="{{ o.id }}" {% if project.mode == "account" or usable|length == 1 %}checked{% endif %}>
+        <span><b>{{ o.label }}</b><span class="hint">{% if o.flows %}{{ o.pages }} ta sahifa, {{ o.flows }} ta vazifa{% else %}{{ o.account_note }}{% endif %}</span></span></label>
+      {% endfor %}
     </div>
+    {% if excluded %}<p class="hint">Saytni boshqaradigan rollar uchun yo'riqnoma yozilmaydi: {% for o in excluded %}{{ o.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    <details>
+      <summary>Fayl turlari</summary>
+      <div>{% for key, label in formats %}<label class="inline"><input type="checkbox" name="formats" value="{{ key }}" {% if key in default_formats %}checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+    </details>
+    <div><button type="submit">Yo'riqnoma tayyorlash</button></div>
+  </form>
+  {% if show_code %}<p class="hint"><a href="{% url 'run-new' project.pk %}">Server uchun fayl</a> · <a href="{% url 'blueprint' project.pk %}">Blueprint'ni ko'rib chiqish</a></p>{% endif %}
   {% else %}
-    <p class="muted">Hali blueprint yo'q. {% if project.uses_admin or project.mode == "account" %}«Tekshirish» tugmasini bosing{% elif project.source_dir %}«Skanerlash» tugmasini bosing{% else %}blueprint.json yuklang{% endif %}.</p>
+  <p class="muted">Tekshiruvdan keyin rollar shu yerda chiqadi.</p>
   {% endif %}
-  <details class="small"><summary>Tayyor blueprint.json yuklash</summary>
-    <form method="post" enctype="multipart/form-data" action="{% url 'blueprint-upload' project.pk %}">
-      {% csrf_token %}{{ upload_form.file }} <button type="submit">Yuklash</button>
-    </form>
-  </details>
 </section>
 
-{% if roles %}
-<section class="card">
-  <h2>Rollar</h2>
-  <ul class="roles">
-    {% for r in roles %}
-    <li class="{% if r.selectable %}ok{% else %}excluded{% endif %}"><strong>{{ r.label }}</strong> <code>{{ r.id }}</code> —
-      {% if r.selectable %}{{ r.account_note }}{% else %}chiqarib tashlangan: {{ r.reason }}{% endif %}</li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
-
+{% if show_code and project.has_code %}
 <section class="card">
   <h2>Test akkauntlar</h2>
-  <div class="warn small">Test akkauntning o'z ma'lumotlari yo'riqnomada o'zgarmasdan ko'rinadi — unga haqiqiy odamning ma'lumotlarini yozmang.</div>
   {% if accounts %}
   <table><tr><th>Rol</th><th>Login</th><th></th></tr>
     {% for a in accounts %}<tr><td>{{ a.role }}</td><td>{{ a.login }}</td>
       <td><form method="post" action="{% url 'account-delete' project.pk a.pk %}">{% csrf_token %}<button class="link" type="submit">o'chirish</button></form></td></tr>{% endfor %}
   </table>
   {% endif %}
-  <form method="post" action="{% url 'account-add' project.pk %}" class="inline-form">
+  <form method="post" action="{% url 'account-add' project.pk %}" class="two">
     {% csrf_token %}
-    {% for field in account_form %}<label>{{ field.label }} {{ field }}</label>{% endfor %}
-    <button type="submit">Qo'shish</button>
+    {% for field in account_form %}<div class="field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
+    <div><button type="submit">Qo'shish</button></div>
   </form>
-  <p class="muted small">O'zi ro'yxatdan o'ta oladigan rol (masalan, mijoz) uchun akkaunt shart emas.</p>
 </section>
+<section class="card">
+  <h2>Tayyor blueprint.json yuklash</h2>
+  <form method="post" enctype="multipart/form-data" action="{% url 'blueprint-upload' project.pk %}" class="actions">
+    {% csrf_token %}{{ upload_form.file }} <button type="submit">Yuklash</button>
+  </form>
+</section>
+{% endif %}
 
 <section class="card">
-  <h2>Ishlar tarixi</h2>
+  <h2>3. Natijalar</h2>
   {% if runs %}
-  <table><tr><th>№</th><th>Natija turi</th><th>Rol</th><th>Holat</th><th>Sana</th></tr>
-    {% for r in runs %}<tr class="row-link"><td><a href="{% url 'run-detail' r.pk %}">{{ r.pk }}</a></td><td>{{ r.get_output_display }}</td><td>{{ r.role|default:"—" }}</td>
-      <td><span class="badge s-{{ r.status }}">{{ r.get_status_display }}</span></td><td>{{ r.created_at|date:"Y-m-d H:i" }}</td></tr>{% endfor %}
+  <table><tr><th>Rol</th><th>Holat</th><th>Sana</th></tr>
+    {% for r in runs %}<tr class="row-link"><td><a href="{% url 'run-detail' r.pk %}">{{ r.role_label|default:"Natija" }}</a></td>
+      <td><span class="badge s-{{ r.status }}">{{ r.get_status_display }}</span></td><td class="nowrap">{{ r.created_at|date:"d.m.Y H:i" }}</td></tr>{% endfor %}
   </table>
-  {% else %}<p class="muted">Hali ish yo'q.</p>{% endif %}
+  {% else %}<p class="muted">Hali natija yo'q.</p>{% endif %}
 </section>
-<section class="card danger-zone">
-  <h2>Loyihani o'chirish</h2>
-  <p class="small muted">Loyiha, uning ishlari, blueprint'lari, test akkauntlari va barcha natija fayllari diskdan butunlay o'chadi. Saytdagi hech narsa o'zgarmaydi. Ishlayotgan ish yoki saytda qolgan test foydalanuvchilar bo'lsa, o'chirilmaydi.</p>
-  <form method="post" action="{% url 'project-delete' project.pk %}" onsubmit="return confirm('«{{ project.name|escapejs }}» loyihasi va uning barcha fayllari oʻchirilsinmi? Buni qaytarib boʻlmaydi.');">{% csrf_token %}
-    <button class="danger" type="submit">Loyihani o'chirish</button>
-  </form>
+
+<section class="card" id="kamchiliklar">
+  <div class="card-head">
+    <h2>Saytda topilgan kamchiliklar</h2>
+    {% if problems %}<p>{{ problems|length }} xil</p>{% endif %}
+  </div>
+  {% if problems %}
+  <p class="muted">Sayt o'rganilayotganda ko'ringan xatolar. Ular yo'riqnoma fayllariga kirmaydi.</p>
+  <div class="problems">
+    {% for g in problems %}
+    <details>
+      <summary><span class="badge {{ g.level }}">{{ g.level_name }}</span><span class="name">{{ g.title }}</span><span class="muted">{{ g.total }} ta joyda</span></summary>
+      <p class="muted">{{ g.advice }}</p>
+      <ul>{% for p in g.places %}<li>{{ p.where }}{% if p.detail %} <span class="muted">— {{ p.detail }}</span>{% endif %}</li>{% endfor %}</ul>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">{% if runs or project.check_state == "done" %}Kamchilik topilmadi.{% else %}Sayt o'rganilgach, shu yerda chiqadi.{% endif %}</p>
+  {% endif %}
 </section>
 {% endblock %}

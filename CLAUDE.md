@@ -4,11 +4,11 @@ Bu vosita sayt yoki tizimni o'rganadi va **administratordan boshqa har bir foyda
 
 - **Lokal dastur** (`local/`). Foydalanuvchi kompyuterida ishlaydi va Ollama orqali yo'riqnoma yozadi. Bitta dastur, loyiha yaratishda foydalanuvchi o'zida nima borligini tanlaydi (4 rejim, formadagi tartibda):
   1. **Sayt linki + admin login (kodsiz)** — rollar admin panelidan, sahifa va vazifalar saytning o'zidan o'rganiladi; vosita saytga kirib barcha havolalarni ko'rib chiqadi va yo'riqnomaga keraklilarini oladi; test foydalanuvchilar ham tozalanadi;
-  2. **Sayt linki + bitta rolning login va paroli** — admin kerak emas: berilgan akkaunt bilan saytga kirilib, unga ochiq barcha havolalar ko'rib chiqiladi va shu rol uchun yo'riqnoma yoziladi; saytda hech narsa yaratilmaydi;
+  2. **Sayt linki + rollarning login va paroli** — admin kerak emas: bitta yoki bir nechta rol akkaunti beriladi, har biri bilan saytga kirilib, unga ochiq barcha havolalar ko'rib chiqiladi va har rol uchun ketma-ket alohida yo'riqnoma yoziladi;
   3. **Kod + sayt linki** — kod tahlil qilinadi; xodim rollari akkauntlarini sayt egasi beradi;
   4. **Kod + sayt linki + admin login** — test foydalanuvchilarni vosita admin panelida o'zi yaratadi va ish tugagach ularni va ular yaratgan narsalarni o'chiradi.
 
-  Natija turi tanlanadi: to'liq yo'riqnoma yoki server uchun fayl (`blueprint.json` yoki `bundle.zip`).
+  Interfeysda hozir faqat 1- va 2-rejim ko'rinadi. Kodli rejimlar (3, 4), blueprint sahifalari va server uchun fayllar (`blueprint.json`, `bundle.zip`) koddan o'chirilmagan, faqat yashirilgan (`settings.SHOW_CODE_FEATURES`, `YORIQNOMA_CODE=1` qaytaradi). Tayyor natijani uning o'z chatida o'zgartirish mumkin (TZ FR-W9).
 - **Server dastur** (`server/`). Onlayn serverda alohida ishlaydi va Claude API orqali yo'riqnoma yozadi. Rejimlari: A (blueprint), A' (bundle), B (faqat URL).
 
 Lokal va server bir-biriga ulanmaydi. Lokal dastur yaratgan faylni serverga **odam o'zi yuklaydi** (server veb-sahifasidagi forma orqali).
@@ -67,7 +67,7 @@ uv run pytest -m llm                               # lokalda Ollama, serverda Cl
 3. **O'rganilayotgan saytning bazasiga hech qachon ulanilmaydi.**
    - `packages/scanner` va `packages/core` da hech qanday DB drayveri yoki ORM yo'q. Buni har bir dasturdagi `tests/test_no_db_drivers.py` tekshiradi.
    - Django dasturlarining **o'z** bazasi bor: lokalda SQLite, serverda PostgreSQL. Ular faqat dasturning o'z ma'lumotlari uchun ishlatiladi.
-4. **Xavfli amallar cheklangan.** O'chirish, bekor qilish va status o'zgartirish faqat test akkauntlar o'zi yaratgan obyektlar ustida bajariladi; menejer kabi rollar boshqalarning yozuvlarini ko'rsa ham, ularni o'zgartirmaydi. Production'da faqat tasdiqlash oynasigacha boriladi. To'lov faqat sandbox rejimda. Lokal 2-rejimda akkaunt haqiqiy odamniki: hech qanday forma yuborilmaydi (`read_only`).
+4. **Xavfli amallar cheklangan.** O'chirish, bekor qilish va status o'zgartirish faqat test akkauntlar o'zi yaratgan obyektlar ustida bajariladi; menejer kabi rollar boshqalarning yozuvlarini ko'rsa ham, ularni o'zgartirmaydi. Production'da faqat tasdiqlash oynasigacha boriladi. To'lov faqat sandbox rejimda. Lokal 2-rejimda akkaunt haqiqiy odamniki: `read_only`. Bundan faqat bitta istisno bor: **vosita o'zi yaratadigan yozuv** (`make_records`, TZ FR-E13, 1- va 2-rejim, loyiha formasida o'chirib qo'yish mumkin). U yozuv yaratadi, o'zgartiradi va ish oxirida (xato yoki bekor qilishda ham) o'chiradi; faqat o'zining noyob qiymati turgan yozuv tugmalarini bosadi. Boshqa odamlarga boradigan formalar (xabar, murojaat, ariza, izoh, e'lon), to'lov, buyurtma, akkaunt, foydalanuvchi va rol formalari hech qachon yuborilmaydi (`safety/making.py`). O'chmagani ish sahifasida ko'rsatiladi.
 5. **Captcha avtomatik yechilmaydi.**
 6. **Har bir tashqi URL `yoriqnoma_core.safety.url_guard` dan o'tadi.** Serverda `allow_private=False` majburiy.
 7. **LLM chaqiruvlari faqat `LLMProvider` interfeysi orqali.** Testlarda `FakeProvider` ishlatiladi.

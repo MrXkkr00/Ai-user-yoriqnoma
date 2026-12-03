@@ -155,7 +155,7 @@ def test_account_mode_role_name_is_only_a_title_and_fields_are_required() -> Non
     assert admin_like.is_valid(), admin_like.errors  # only a title; the account decides
     empty = ProjectForm(_account_form(account_login="", account_password=""))
     assert not empty.is_valid()
-    assert {"account_login", "account_password"} <= set(empty.errors)
+    assert empty.account_rows[0].errors == ["Loginni yozing", "Parolni yozing"]
 
 
 def test_no_code_modes_take_several_links_of_the_same_site() -> None:
@@ -223,12 +223,14 @@ def test_new_account_project_page_keeps_the_login(client: Any) -> None:
     assert given == {"sotuv_menejeri": {"A": ("menejer@shop.example.uz", "Parol-12345")}}
 
 
-def test_modes_are_numbered_in_the_form_order(client: Any) -> None:
+def test_modes_are_numbered_in_the_form_order(client: Any, settings: Any) -> None:
     from projects.models import Project
+
+    settings.SHOW_CODE_FEATURES = True
 
     order = [key for key, _ in Project.MODES]
     assert order == ["admin", "account", "code", "code_admin"]
-    assert Project(mode="account").mode_title.startswith("2-rejim: Sayt linki + bitta")
+    assert Project(mode="account").mode_title.startswith("2-rejim: Sayt linki + rollarning")
     page = client.get("/projects/new/").content.decode()
     assert page.index("1-rejim: Sayt linki + admin login") < page.index("2-rejim: Sayt linki")
     assert "4-rejim: Kod + sayt linki + admin login" in page

@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from projects.forms import NewRunForm
 from projects.models import Project
 from projects.services import effective_blueprint, role_options
+from runs import chat
 from runs.models import InputRequest, Run
 from runs.services import (
     DEFAULT_FORMATS,
@@ -34,7 +35,7 @@ def run_new(request: HttpRequest, pk: int) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
     version = project.current_blueprint()
     if version is None:
-        messages.error(request, "Avval loyihani skanerlang yoki blueprint yuklang.")
+        messages.error(request, "Avval «Tekshirish» tugmasini bosing.")
         return redirect("project-detail", pk)
     bp, _ = effective_blueprint(version)
     options = role_options(project, bp)
@@ -87,12 +88,44 @@ def run_status(request: HttpRequest, pk: int) -> HttpResponse:
 
 def _status_ctx(run: Run) -> dict[str, object]:
     pending = run.inputs.filter(answered_at__isnull=True).first()
+    ahead = 0
+    if run.status == "queued":
+        ahead = Run.objects.filter(status__in=["queued", "running"], pk__lt=run.pk).count()
     return {
+        "ahead": ahead,
+        **_chat_ctx(run),
         "events": list(run.events.order_by("-pk")[:60])[::-1],
         "pending": pending,
         "files": run_files(run) if run.finished else [],
-        "stages": Run.STAGES if run.output == "full" else Run.STAGES[:1] + Run.STAGES[3:],
+        "stages": Run.STAGES[:3] if run.output == "full" else Run.STAGES[:1] + Run.STAGES[3:],
     }
+
+
+def _chat_ctx(run: Run) -> dict[str, object]:
+    return {
+        "can_chat": chat.can_chat(run),
+        "chat": list(run.messages.order_by("-pk")[:60])[::-1],
+        "chat_busy": chat.busy(run),
+        "can_undo": bool(chat.versions(run)),
+    }
+
+
+@require_http_methods(["GET", "POST"])
+def run_chat(request: HttpRequest, pk: int) -> HttpResponse:
+    """The chat of a result: POST a request, GET while it is being worked on (HTMX)."""
+    run = get_object_or_404(Run.objects.select_related("project"), pk=pk)
+    error = ""
+    if request.method == "POST":
+        kind = "undo" if request.POST.get("kind") == "undo" else "ask"
+        try:
+            chat.ask(run, request.POST.get("text", ""), kind)
+        except chat.ChatError as exc:
+            error = str(exc)
+    ctx = _chat_ctx(run)
+    response = render(request, "runs/_chat.html", {"run": run, **ctx, "chat_error": error})
+    if not ctx["chat_busy"]:
+        response["HX-Trigger"] = "filesChanged"  # the list of files shows their new sizes
+    return response
 
 
 @require_POST
@@ -174,7 +207,7 @@ def run_cleanup(request: HttpRequest, pk: int) -> HttpResponse:
     from runs.tasks import cleanup_run_task
 
     run = get_object_or_404(Run, pk=pk)
-    if not run.project.uses_admin:
+    if not run.project.uses_admin and run.project.mode != "account":
         return redirect("run-detail", pk)
     cleanup_run_task(run.pk)
     messages.info(request, "Tozalash qayta boshlandi.")
@@ -190,5 +223,5 @@ def run_delete(request: HttpRequest, pk: int) -> HttpResponse:
     except DeleteBlocked as exc:
         messages.error(request, str(exc))
         return redirect("run-detail", pk)
-    messages.success(request, f"Ish {pk} va uning fayllari o'chirildi.")
+    messages.success(request, "Natija va uning fayllari o'chirildi.")
     return redirect("project-detail", project_id)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +16,30 @@ else:
     _ProjectFormBase = forms.ModelForm
 
 
+MAX_ROLES = 10
+
+
+@dataclass
+class AccountRow:
+    """Mode 2: one role of the form (its name, login and password)."""
+
+    label: str = ""
+    login: str = ""
+    password: str = ""
+    pk: str = ""  # the saved account: its password stays when the field is empty
+    errors: list[str] = field(default_factory=list)
+
+
+def _values(data: Any, name: str) -> list[str]:
+    """Every value of a repeated field (a plain dict has one)."""
+    if hasattr(data, "getlist"):
+        return [str(v) for v in data.getlist(name)]
+    value = data.get(name)
+    if value is None:
+        return []
+    return [str(v) for v in value] if isinstance(value, list | tuple) else [str(value)]
+
+
 class ProjectForm(_ProjectFormBase):
     class Meta:
         model = Project
@@ -25,83 +50,91 @@ class ProjectForm(_ProjectFormBase):
             "base_url",
             "extra_urls",
             "sso_hosts",
+            "make_records",
             "language",
         ]
         labels = {
             "name": "Loyiha nomi",
             "mode": "Sizda nima bor?",
             "source_dir": "Kod papkasi",
-            "base_url": "Sayt manzili (base URL)",
-            "extra_urls": "Qo'shimcha sayt havolalari (ixtiyoriy)",
-            "sso_hosts": "Kirish (SSO) domeni (ixtiyoriy)",
+            "base_url": "Sayt manzili",
+            "extra_urls": "Qo'shimcha havolalar",
+            "sso_hosts": "Kirish domeni",
+            "make_records": "Rol qila oladigan ishlarni bajarib ko'rsin",
             "language": "Til",
         }
         help_texts = {
             "source_dir": "Loyiha kodi turgan papka, masalan: D:/loyihalar/mening-saytim. "
             "Vosita kodni faqat o'qiydi (maxfiy fayllarsiz): sahifalar, rollar va vazifalarni "
             "undan oladi.",
-            "extra_urls": "Kodsiz rejimlarda: saytning boshqa kirish sahifalari, vergul bilan. "
-            "Masalan: https://sayt.uz/catalog, https://sayt.uz/help. Vosita ulardan ham "
-            "boshlab havolalarni ko'rib chiqadi. Kirish boshqa saytda bo'lsa (masalan, "
-            "https://auth.sayt.uz/login), uning havolasini ham yozing: o'sha domen kirish uchun "
-            "ishonchli deb olinadi (faqat kirish so'rovlari ruxsat etiladi).",
-            "sso_hosts": "Sayt kirish uchun boshqa domenga o'tsa (masalan, auth.sayt.uz), "
-            "o'sha domenni yozing; bir nechta bo'lsa, vergul bilan. Faqat shu domenlarga "
-            "kirish so'rovlari ruxsat etiladi va parol faqat sayt hamda shu domenlarga yuboriladi.",
+            "make_records": "Vosita saytda yozuv yaratadi, tahrirlaydi va ish oxirida o'chiradi. "
+            "Faqat o'zi yaratgan yozuvga tegadi. Boshqa odamlarga boradigan narsalar (xabar, "
+            "ariza, izoh), to'lov va akkaunt sozlamalari yuborilmaydi.",
+            "extra_urls": "Saytning boshqa kirish sahifalari, vergul bilan. Masalan: "
+            "https://sayt.uz/catalog, https://sayt.uz/help.",
+            "sso_hosts": "Sayt kirish uchun boshqa domenga o'tsa, o'sha domenni yozing. "
+            "Masalan: auth.sayt.uz. Parol faqat saytga va shu domenga yuboriladi.",
         }
 
     # an address typed without "http(s)://" is read as https (the Django 6.0 default)
-    base_url = forms.URLField(label="Sayt manzili (base URL)", assume_scheme="https")
-    admin_login = forms.CharField(
-        label="Admin login (email yoki foydalanuvchi nomi)", required=False, max_length=200
-    )
+    base_url = forms.URLField(label="Sayt manzili", assume_scheme="https")
+    admin_login = forms.CharField(label="Admin login", required=False, max_length=200)
     admin_password = forms.CharField(
         label="Admin paroli",
         required=False,
         max_length=200,
         widget=forms.PasswordInput(render_value=False),
-        help_text="Faqat test foydalanuvchilarni yaratish va ish tugagach o'chirish uchun. "
-        "Shifrlanib saqlanadi. Tahrirlashda bo'sh qoldirsangiz, eskisi qoladi.",
+        help_text="Faqat test foydalanuvchilarni yaratish va o'chirish uchun. Shifrlab saqlanadi. "
+        "Tahrirlashda bo'sh qolsa, eskisi qoladi.",
     )
     admin_path = forms.CharField(
-        label="Admin panel manzili (ixtiyoriy)",
+        label="Admin panel manzili",
         required=False,
         max_length=200,
-        help_text="Masalan: /admin/ (Django) yoki /admin/users. Bo'sh qolsa, vosita panelni "
-        "o'zi qidiradi: odatiy manzillarni sinaydi, so'ng admin sifatida saytga kirib "
-        "uning havolalaridan topadi.",
-    )
-
-    account_role = forms.CharField(
-        label="Rol nomi",
-        required=False,
-        max_length=60,
-        help_text="Faqat yo'riqnomada ko'rinadigan nom, masalan: Menejer, Sotuvchi, Mijoz, User. "
-        "Saytda bunday rol bo'lishi shart emas: yo'riqnoma pastdagi login bilan "
-        "kirgan foydalanuvchi uchun yoziladi.",
-    )
-    account_login = forms.CharField(
-        label="Shu rol egasining logini", required=False, max_length=200
-    )
-    account_password = forms.CharField(
-        label="Shu rol egasining paroli",
-        required=False,
-        max_length=200,
-        widget=forms.PasswordInput(render_value=False),
-        help_text="Shifrlanib saqlanadi. Tahrirlashda bo'sh qoldirsangiz, eskisi qoladi. "
-        "Vosita shu akkaunt bilan saytga kirib, unga ochiq havolalarning hammasini ko'radi.",
+        help_text="Masalan: /admin/. Bo'sh qolsa, dastur o'zi topadi.",
     )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.fields["mode"].widget = forms.RadioSelect(choices=Project.MODES)
+        self.modes = Project.shown_modes(self.instance.mode if self.instance.pk else "")
         if self.instance.pk:
             self.fields["admin_login"].initial = self.instance.admin_login
             self.fields["admin_path"].initial = self.instance.admin_path
-            self.fields["account_role"].initial = self.instance.account_role
-            given = self.instance.accounts.filter(alias="A").first()
-            if given is not None:
-                self.fields["account_login"].initial = given.login
+        self.account_rows = self._account_rows()
+
+    # --- mode 2: one row a role ---------------------------------------------------
+
+    def _account_rows(self) -> list[AccountRow]:
+        """The rows as typed, else the saved accounts, else one empty row."""
+        if self.is_bound:
+            names = ("account_role", "account_login", "account_password", "account_id")
+            columns = [_values(self.data, name) for name in names]
+            count = max((len(c) for c in columns[:3]), default=0)
+            padded = [c + [""] * (count - len(c)) for c in columns]
+            rows = [
+                AccountRow(label.strip(), login.strip(), password, pk.strip())
+                for label, login, password, pk in zip(*padded, strict=True)
+            ]
+            kept = [r for r in rows if r.label or r.login or r.password]
+            return kept or [AccountRow()]
+        if self.instance.pk:
+            saved = self.instance.accounts.filter(alias="A").order_by("pk")
+            rows = [AccountRow(a.label or a.role, a.login, "", str(a.pk)) for a in saved]
+            if rows:
+                return rows
+        return [AccountRow()]
+
+    def _old_account(self, row: AccountRow) -> Any:
+        """The saved account a row is about: its password may stay."""
+        if not self.instance.pk:
+            return None
+        saved = self.instance.accounts.filter(alias="A")
+        if row.pk.isdigit():
+            return saved.filter(pk=int(row.pk)).first()
+        found = saved.filter(login=row.login).first()
+        if found is None and saved.count() == 1 and len(self.account_rows) == 1:
+            found = saved.first()
+        return found
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or {}
@@ -119,15 +152,23 @@ class ProjectForm(_ProjectFormBase):
         return data
 
     def _clean_account(self, data: dict[str, Any]) -> None:
-        # the role name is only a title: the account that signs in decides whose manual it is
+        # a role's name is only a title: the account that signs in decides whose manual it is
         # (an admin-like account is still stopped by the privilege check, SEC-6)
-        if not str(data.get("account_role") or "").strip():
-            self.add_error("account_role", "Bu rejimda nom kerak")
-        if not data.get("account_login"):
-            self.add_error("account_login", "Bu rejimda rol egasining logini kerak")
-        has_old = bool(self.instance.pk and self.instance.accounts.filter(alias="A").exists())
-        if not data.get("account_password") and not has_old:
-            self.add_error("account_password", "Bu rejimda rol egasining paroli kerak")
+        seen: set[str] = set()
+        for row in self.account_rows:
+            if not row.label:
+                row.errors.append("Rol nomini yozing")
+            elif row.label.casefold() in seen:
+                row.errors.append("Bu nomli rol yuqorida bor: boshqa nom bering")
+            seen.add(row.label.casefold())
+            if not row.login:
+                row.errors.append("Loginni yozing")
+            if not row.password and self._old_account(row) is None:
+                row.errors.append("Parolni yozing")
+        if len(self.account_rows) > MAX_ROLES:
+            self.add_error(None, f"Bir loyihada ko'pi bilan {MAX_ROLES} ta rol bo'ladi")
+        if any(row.errors for row in self.account_rows):
+            self.add_error(None, "Rol ma'lumotlari to'liq emas")
 
     def save(self, commit: bool = True) -> Project:
         from yoriqnoma_local.keys import encrypt
@@ -142,11 +183,7 @@ class ProjectForm(_ProjectFormBase):
             project.admin_login, project.admin_password_enc = "", None
         if project.mode not in {"admin", "account"}:
             project.extra_urls = ""
-        project.account_role = (
-            str(self.cleaned_data.get("account_role") or "").strip()
-            if project.mode == "account"
-            else ""
-        )
+        project.account_role = self.account_rows[0].label if project.mode == "account" else ""
         if commit:
             project.save()
             if project.mode == "account":
@@ -154,19 +191,34 @@ class ProjectForm(_ProjectFormBase):
         return project
 
     def save_account(self, project: Project) -> None:
-        """Mode 2: the role owner's login, kept as the project's account A (after save)."""
+        """Mode 2: one account a role (after save). A changed set of roles is checked again."""
         from projects.models import ProjectAccount
         from yoriqnoma_core.provision.base import role_id
 
-        role = role_id(project.account_role)
-        old = project.accounts.filter(alias="A").first()  # any role: the password may stay
-        project.accounts.exclude(role=role, alias="A").delete()  # one role, one account
-        password = str(self.cleaned_data.get("account_password") or "")
-        login = str(self.cleaned_data.get("account_login") or "").strip()
-        enc = old.password_enc if (not password and old is not None) else encrypt(password)
-        ProjectAccount.objects.update_or_create(
-            project=project, role=role, alias="A", defaults={"login": login, "password_enc": enc}
-        )
+        before = {(a.role, a.login) for a in project.accounts.all()}
+        rows: list[tuple[str, AccountRow, bytes]] = []
+        taken: set[str] = set()
+        for row in self.account_rows:
+            old = self._old_account(row)
+            base = role_id(row.label)  # a name in Cyrillic gives no id of its own
+            role, n = base, 2
+            while role in taken or role == "role":
+                role, n = f"{base}_{n}", n + 1
+            taken.add(role)
+            enc = old.password_enc if (not row.password and old) else encrypt(row.password)
+            rows.append((role, row, enc))
+        project.accounts.all().delete()
+        for role, row, enc in rows:
+            ProjectAccount.objects.create(
+                project=project,
+                role=role,
+                label=row.label,
+                alias="A",
+                login=row.login,
+                password_enc=enc,
+            )
+        if before and before != {(a.role, a.login) for a in project.accounts.all()}:
+            Project.objects.filter(pk=project.pk).update(check_state="", check_error="")
 
     def clean_source_dir(self) -> str:
         value = str(self.cleaned_data.get("source_dir") or "").strip()

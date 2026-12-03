@@ -1,41 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Yangi ish — {{ project.name }}{% endblock %}
+{% block title %}Yo'riqnoma — {{ project.name }}{% endblock %}
 {% block content %}
-<h1>Yangi ish: {{ project.name }}</h1>
-<form method="post">
+<div>
+  <a class="back" href="{% url 'project-detail' project.pk %}">← {{ project.name }}</a>
+  <h1>Yo'riqnoma tayyorlash</h1>
+</div>
+<form method="post" class="sections">
   {% csrf_token %}
-  {% for e in form.non_field_errors %}<div class="error">{{ e }}</div>{% endfor %}
-  <h2>Saytda administratordan boshqa {{ usable_count }} ta rol topildi. Qaysi rol uchun yo'riqnoma yozay?</h2>
-  <div class="grid">
-    {% for o in options %}
-    <label class="card option {% if not o.selectable %}disabled{% endif %}">
-      {% if o.selectable %}<input type="checkbox" name="roles" value="{{ o.id }}" {% if o.self_signup %}checked{% endif %}>{% endif %}
-      <strong>{{ o.label }}</strong> <code>{{ o.id }}</code>
-      {% if o.selectable %}
-        <p class="small">{{ o.description }}</p>
-        <p class="small">Sahifalar: {{ o.pages }} · vazifalar: {{ o.flows }}</p>
-        <p class="small {% if not o.self_signup and not o.has_account %}warn{% endif %}">{{ o.account_note }}</p>
-      {% else %}
-        <p class="small muted">Tanlab bo'lmaydi: {{ o.reason }}</p>
-      {% endif %}
-    </label>
-    {% endfor %}
-  </div>
-  <p class="muted small">Har bir tanlangan rol uchun alohida yo'riqnoma yoziladi.</p>
-
-  <h2>Natija turi</h2>
-  <div class="grid three">
-    <label class="card option"><input type="radio" name="output" value="full" checked>
-      <strong>To'liq yo'riqnoma</strong><p class="small">Lokal, Ollama bilan. HTML, PDF, DOCX, PPTX. Taxminan 5–30 daqiqa.</p></label>
-    {% if not project.discovers_site %}<label class="card option"><input type="radio" name="output" value="blueprint">
-      <strong>Blueprint (server A uchun)</strong><p class="small">Faqat blueprint.json — darhol. Serverga o'zingiz yuklaysiz.</p></label>{% endif %}
-    <label class="card option"><input type="radio" name="output" value="bundle">
-      <strong>Bundle (server A' uchun)</strong><p class="small">Sayt o'rganiladi, bundle.zip tayyorlanadi (ichki tarmoqdagi sayt uchun).</p></label>
-  </div>
-
-  <div class="card full-only">
-    <div>Formatlar: {% for c in form.formats %}<label class="inline">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
-  </div>
-  <button type="submit">Boshlash</button>
+  {% for e in form.non_field_errors %}<div class="note bad">{{ e }}</div>{% endfor %}
+  <section class="card">
+    <h2>Saytda administratordan boshqa {{ usable_count }} ta rol topildi. Qaysi rol uchun yo'riqnoma yozay?</h2>
+    <div class="choices">
+      {% for o in options %}
+      <label class="choice {% if not o.selectable %}off{% endif %}">
+        {% if o.selectable %}<input type="checkbox" name="roles" value="{{ o.id }}" {% if o.self_signup %}checked{% endif %}>{% endif %}
+        <span><b>{{ o.label }}</b><span class="hint">{% if o.selectable %}{{ o.pages }} ta sahifa, {{ o.flows }} ta vazifa. {{ o.account_note }}{% else %}Tanlab bo'lmaydi: {{ o.reason }}{% endif %}</span></span>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+  {% if show_code %}
+  <section class="card">
+    <h2>Natija turi</h2>
+    <div class="choices">
+      <label class="choice"><input type="radio" name="output" value="full" checked><span><b>To'liq yo'riqnoma</b><span class="hint">HTML, PDF, DOCX, PPTX</span></span></label>
+      {% if not project.discovers_site %}<label class="choice"><input type="radio" name="output" value="blueprint"><span><b>Blueprint (server A uchun)</b><span class="hint">Faqat blueprint.json</span></span></label>{% endif %}
+      <label class="choice"><input type="radio" name="output" value="bundle"><span><b>Bundle (server A' uchun)</b><span class="hint">Sayt o'rganiladi, bundle.zip tayyorlanadi</span></span></label>
+    </div>
+  </section>
+  {% else %}<input type="hidden" name="output" value="full">{% endif %}
+  <section class="card">
+    <h2>Fayl turlari</h2>
+    <div>{% for c in form.formats %}<label class="inline">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
+  </section>
+  <div><button type="submit">Boshlash</button></div>
 </form>
 {% endblock %}

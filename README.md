@@ -92,41 +92,36 @@ u belgilangan bo'ladi:
 
 Brauzersiz (terminal, CI) ishlatganda internetni `var/internet.on` nomli bo'sh fayl ochadi.
 
-### To'rt rejim
+### Ikki rejim
 
-«Yangi loyiha» formasida «Sizda nima bor?» savoliga javob berasiz:
+«Yangi loyiha» formasida saytga qanday kirilishini tanlaysiz:
 
 | Rejim | Nima kiritasiz | Test akkauntlar |
 |---|---|---|
 | 1. Sayt linki + admin login | sayt manzili, admin login va paroli | vosita admin panelida o'zi yaratadi va ish oxirida o'chiradi |
-| 2. Sayt linki + bitta rolning login va paroli | sayt manzili, rol nomi, shu rol egasining login va paroli | siz bergan akkaunt; formalar to'ldiriladi, lekin yuborilmaydi, saytda hech narsa o'zgarmaydi |
-| 3. Kod + sayt linki | kod papkasi yo'li, sayt manzili | o'zi ro'yxatdan o'tadi yoki siz berasiz |
-| 4. Kod + sayt linki + admin login | kod papkasi yo'li, sayt manzili, admin login va paroli | vosita admin panelida o'zi yaratadi va ish oxirida o'chiradi |
+| 2. Sayt linki + rollarning login va paroli | sayt manzili va har bir rol uchun nomi, login va paroli (10 tagacha rol) | siz bergan akkauntlar |
 
-- 1- va 2-rejimda kod kerak emas: vosita saytga kirib, barcha havolalarni o'zi ko'rib chiqadi. Shu
-  saytning bir nechta kirish sahifasini vergul bilan yozsa bo'ladi.
-- Sayt kirish uchun boshqa domenga o'tsa (SSO), o'sha domenni formada yozasiz.
-- O'chirish, bekor qilish va to'lov kabi amallar faqat tasdiqlash oynasigacha bajariladi.
+- **Bir nechta rol** tanlansa, yo'riqnomalar ketma-ket, har biri alohida tayyorlanadi.
+- **Rol ishlarini bajarib ko'rish.** Vosita saytda yozuv yaratadi, tahrirlaydi va ish oxirida
+  o'chiradi. Faqat o'zi yaratgan yozuvga tegadi. Boshqa odamlarga boradigan formalar (xabar,
+  murojaat, ariza, izoh), to'lov, buyurtma va akkaunt sozlamalari yuborilmaydi. O'chmay qolgani
+  natija sahifasida ko'rinadi. Loyiha formasida o'chirib qo'yish mumkin.
+- Kirish uchun sayt boshqa domenga o'tsa (SSO), o'sha domenni formada yozasiz.
 - Admin login faqat test foydalanuvchilar uchun: admin sahifalari rasmga olinmaydi, sozlamalar va
-  boshqalarning yozuvlari o'zgartirilmaydi. O'chmay qolgan test foydalanuvchi ish sahifasida
-  ko'rinadi («Tozalashni qayta urinish» yoki `manage.py cleanup --run <id>`).
+  boshqalarning yozuvlari o'zgartirilmaydi.
+
+Loyiha kodi bilan ishlaydigan rejimlar (3 va 4), blueprint va server uchun fayllar interfeysda
+yashirilgan. Qaytarish: dasturni `YORIQNOMA_CODE=1` bilan ishga tushiring.
 
 ### Ish tartibi
 
 1. **«Yangi loyiha»**: rejimni tanlang va maydonlarni to'ldiring.
-2. **«Tekshirish»** (3-rejimda «Skanerlash»): sayt yoki kod o'rganiladi. Tugagach sahifa o'zi
-   yangilanadi.
-3. **«Ko'rib chiqish»**: topilgan rollar, sahifalar va vazifalar. Keraksizini chiqarib tashlaysiz.
-4. **«Ishga tushirish»**: rolni va natija turini tanlang.
-5. Ish sahifasida jarayon jonli ko'rinadi. Tugagach fayllarni yuklab olasiz.
-
-Natija turlari:
-
-| Natija | Nima chiqadi |
-|---|---|
-| To'liq yo'riqnoma | HTML, PDF, DOCX, PPTX |
-| Blueprint | `blueprint.json`, server dasturning A rejimi uchun (1- va 2-rejimda yo'q) |
-| Bundle | `bundle.zip`, server dasturning A' rejimi uchun |
+2. **«Tekshirish»**: sayt o'rganiladi, rollar chiqadi.
+3. **«Yo'riqnoma tayyorlash»**: rollarni belgilang.
+4. Natija sahifasidan HTML, PDF, DOCX va PPTX fayllarni olasiz.
+5. **Chat**: natija sahifasida nimani o'zgartirish kerakligini yozsangiz, fayllar yangilanadi. Faqat
+   shu natija o'zgaradi, oxirgi o'zgarishni qaytarsa bo'ladi.
+6. **«Saytda topilgan kamchiliklar»**: loyiha sahifasining pastida. Fayllarga kirmaydi.
 
 ### Yo'riqnoma qanday bo'ladi
 
@@ -149,8 +144,8 @@ uv run demo-shop                           # http://127.0.0.1:8800
 ```
 
 Keyin dasturda: «Yangi loyiha» → 2-rejim → manzil `http://127.0.0.1:8800`, rol nomi `Menejer`,
-login `manager@demo.local`, parol `Manager12345` → «Tekshirish» → «Ishga tushirish» →
-«To'liq yo'riqnoma». Bu akkaunt faqat sinov saytida bor.
+login `manager@demo.local`, parol `Manager12345` → «Tekshirish» → «Yo'riqnoma
+tayyorlash». Bu akkaunt faqat sinov saytida bor.
 
 ### Terminal buyruqlari
 

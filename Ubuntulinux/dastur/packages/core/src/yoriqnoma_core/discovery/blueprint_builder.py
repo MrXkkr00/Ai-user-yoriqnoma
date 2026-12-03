@@ -16,13 +16,16 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import urlsplit
 
 from yoriqnoma_core.discovery.auth_flow import AuthForms, auth_flows
 from yoriqnoma_core.discovery.crawler import CrawlResult, PageSeen
 from yoriqnoma_core.discovery.forms import fill_steps, to_form
+from yoriqnoma_core.discovery.making import opener_flow, page_form_steps
 from yoriqnoma_core.discovery.network_infer import infer_entities
 from yoriqnoma_core.discovery.urls import template_path
+from yoriqnoma_core.safety.making import MAKE
 from yoriqnoma_core.safety.pii import find_pii, mask_text
 from yoriqnoma_schemas import (
     Blueprint,
@@ -99,6 +102,7 @@ def build(
     extra_deny: list[str],
     public_values: set[str],
     generator: str = "yoriqnoma-discovery",
+    opened_forms: list[tuple[PageSeen, dict[str, Any], dict[str, Any]]] | None = None,
 ) -> Blueprint:
     deny = sorted(set(DEFAULT_DENY_PATHS) | set(extra_deny))
     policy = Policy(target_role=role, deny_paths=deny)
@@ -247,23 +251,36 @@ def build(
             forms.append(form)
             if form.submit.name is None:
                 continue
+            title = _title(seen_page, public_values)
+            made = page_form_steps(raw, page.path, f"{title} {seen_page.title}")
             flows.append(
                 Flow(
                     id=unique(_flow_id(role, page.path, "form") + f"_{raw['index']}"),
-                    title=f"«{form.submit.name}» — {_title(seen_page, public_values)}"[:120],
+                    title=f"«{form.submit.name}» — {title}"[:120],
                     stage=_stage(page.path),  # type: ignore[arg-type]
                     role=role,
-                    action="submit",
+                    action="create" if made else "submit",
                     requires=[login_id] if login_id else [],
-                    source=f"form: {page.path}",
+                    source=f"{MAKE}page {page.path}" if made else f"form: {page.path}",
                     confidence=0.5,
-                    steps=[
+                    steps=made
+                    or [
                         Step(action="goto", path=page.path),
                         *fill_steps(form),
                         Step(action="click", target=form.submit),
                     ],
                 )
             )
+    role_paths = {p.path for p in pages if p.access != "guest"}
+    for seen_page, opener, raw in opened_forms or []:
+        path = seen_page.template
+        if path not in role_paths:
+            continue
+        title = _title(seen_page, public_values)
+        made_flow = opener_flow(role, path, title, opener, raw, login_id, _stage(path))
+        if made_flow is not None:
+            made_flow.id = unique(made_flow.id)
+            flows.append(made_flow)
     if auth.register:
         forms.append(auth.register[1])
     if auth.login:

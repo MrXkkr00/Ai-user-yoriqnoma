@@ -24,7 +24,7 @@ from yoriqnoma_core.explorer.options import (
     NullProgress,
     ProgressSink,
 )
-from yoriqnoma_core.explorer.runner import RunAborted, run_explorer
+from yoriqnoma_core.explorer.runner import RunAborted, Runner, run_explorer
 from yoriqnoma_core.render import RenderResult, build
 from yoriqnoma_core.writer import estimate_calls, write_manual
 from yoriqnoma_core.writer.changes import write_changelog
@@ -45,6 +45,7 @@ __all__ = [
     "RunAborted",
     "TerminalHumanInput",
     "make_bundle",
+    "run_clean_up",
     "run_explore",
     "run_render",
     "run_write",
@@ -64,6 +65,18 @@ async def run_explore(
     if cancel.is_cancelled():
         raise Cancelled("ish bekor qilindi")
     return await run_explorer(blueprint, run_dir, opts, human, progress, cancel)
+
+
+async def run_clean_up(
+    blueprint: Blueprint,
+    run_dir: Path,
+    opts: ExploreOptions,
+    human: HumanInput,
+    progress: ProgressSink,
+) -> None:
+    """Take back the records a run left on the site (``made.json``)."""
+    runner = Runner(blueprint, run_dir, opts, human, progress, NeverCancel())
+    await runner.clean_up()
 
 
 async def run_write(

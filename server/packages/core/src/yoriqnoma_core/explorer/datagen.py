@@ -245,7 +245,12 @@ class DataGen:
         rng = self._rng("value", kind, context, str(self._counter))
         person = _person(rng)
         text: str
-        if kind == "full_name":
+        if kind == "marker":  # the record is known by it afterwards
+            text = f"Sinov {rng.randint(10000, 99999)}"
+        elif kind == "marker_name":
+            syllables = [rng.choice("bdfgklmnrstvz") + rng.choice("aeiou") for _ in range(4)]
+            text = "Sinov " + "".join(syllables).capitalize() + "ov"
+        elif kind == "full_name":
             text = person.full_name
         elif kind == "first_name":
             text = person.first

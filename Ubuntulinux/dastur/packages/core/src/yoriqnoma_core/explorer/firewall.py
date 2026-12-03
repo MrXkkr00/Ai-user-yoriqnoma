@@ -45,9 +45,15 @@ class Firewall:
     on_block: Callable[[BlockedRequest], None] | None = None
     guard: HostGuard | None = None
     read_only: bool = False  # a real person's account: changes never reach the site
+    hold: bool = False  # a button is only being looked at: nothing that could change the site
 
     def own_ids(self) -> set[str]:
         return {i for ids in self.ledger.own_ids.values() for i in ids}
+
+    def _ours(self, url: str) -> bool:
+        """A record this run has made itself (its id is a part of the address)."""
+        own = self.own_ids()
+        return any(part in own for part in urlsplit(url).path.split("/") if part)
 
     async def handle(self, route: Route, request: Request) -> None:
         try:
@@ -71,7 +77,14 @@ class Firewall:
             self._blocked(request, rule)
             await route.abort("blockedbyclient")
             return
-        if self.read_only and request.method in {"PUT", "PATCH", "DELETE"}:
+        if self.hold and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            await route.abort("blockedbyclient")
+            return
+        if (
+            self.read_only
+            and request.method in {"PUT", "PATCH", "DELETE"}
+            and not self._ours(request.url)
+        ):
             # a page that saves by itself (a switch, the progress of a lesson): it is answered
             # here, so that it looks as usual and nothing changes on the site
             self._blocked(request, "read-only: akkaunt egasiniki")

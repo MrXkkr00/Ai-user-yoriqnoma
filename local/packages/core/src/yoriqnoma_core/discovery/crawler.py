@@ -28,6 +28,7 @@ from yoriqnoma_core.discovery.urls import (
     template_path,
     without_numbers,
 )
+from yoriqnoma_core.explorer.making_js import OPENERS
 from yoriqnoma_core.explorer.options import CancelToken
 from yoriqnoma_core.safety.policy_engine import PolicyEngine
 
@@ -64,6 +65,7 @@ class PageSeen:
     forms: list[dict[str, Any]] = field(default_factory=list)
     redirected_to: str | None = None  # template of the page it ended on
     login_wall: bool = False  # sent to a page with a password field
+    openers: list[dict[str, Any]] = field(default_factory=list)  # buttons, not links
 
 
 @dataclass
@@ -157,6 +159,7 @@ async def crawl(
                     await settle(page)
                 info: dict[str, Any] = await page.evaluate(PAGE_INFO_JS)
                 forms: list[dict[str, Any]] = await page.evaluate(FORMS_JS)
+                openers: list[dict[str, Any]] = await page.evaluate(OPENERS)
             except PlaywrightError as exc:
                 result.skipped.append(f"{path}: {str(exc).splitlines()[0][:120]}")
                 continue
@@ -171,6 +174,7 @@ async def crawl(
                 forms=forms,
                 redirected_to=final_tpl if final_tpl != tpl else None,
                 login_wall=final_tpl != tpl and bool(info.get("hasPassword")),
+                openers=openers,
             )
             result.pages.setdefault(tpl, seen)
             if seen.redirected_to and seen.redirected_to not in result.pages:

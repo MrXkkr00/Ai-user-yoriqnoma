@@ -197,12 +197,12 @@ def test_page_refreshes_itself_when_the_check_is_over(client: Any) -> None:
     htmx = {"HX-Request": "true"}
     assert "HX-Refresh" not in client.get(url, headers=htmx)
     html = client.get(page).content.decode()
-    assert "natija shu yerda" in html and "Ko'rib chiqish" not in html
+    assert "rollar shu yerda" in html and "Yo'riqnoma tayyorlash" not in html
     BlueprintVersion.objects.filter(pk=version.pk).update(stats={"pages": 3, "flows": 4})
     Project.objects.filter(pk=project.pk).update(check_state="done")
     assert client.get(url, headers=htmx)["HX-Refresh"] == "true"
     html = client.get(page).content.decode()
-    assert "Ko'rib chiqish" in html and "sahifalar: 3" in html
+    assert "Yo'riqnoma tayyorlash" in html and "3 ta sahifa" in html
     assert "every 2s" not in html  # no endless refresh
 
 

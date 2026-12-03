@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import re
 import time
@@ -29,6 +30,7 @@ from yoriqnoma_core.explorer.capture import Capturer, normalize_for_hash
 from yoriqnoma_core.explorer.datagen import DataGen, Identity
 from yoriqnoma_core.explorer.firewall import Firewall, StatusPatch
 from yoriqnoma_core.explorer.mailbox import Mailbox, make_mailbox
+from yoriqnoma_core.explorer.maker import OWN_ENTITY, Made, Maker
 from yoriqnoma_core.explorer.ocr import OcrEngine
 from yoriqnoma_core.explorer.options import (
     Cancelled,
@@ -38,6 +40,7 @@ from yoriqnoma_core.explorer.options import (
     ProgressSink,
 )
 from yoriqnoma_core.explorer.privilege import PrivilegedAccountError, privilege_check
+from yoriqnoma_core.explorer.problems import ProblemLog
 from yoriqnoma_core.explorer.pseudonymize import PrivacyLedger, ugc_text_headers
 from yoriqnoma_core.explorer.ready import PageNotReady
 from yoriqnoma_core.explorer.session import AccountContext, BrowserSession, path_template
@@ -48,6 +51,7 @@ from yoriqnoma_core.explorer.steps import (
     StoppedAtConfirm,
     describe_step,
 )
+from yoriqnoma_core.safety.making import MAKE
 from yoriqnoma_core.safety.policy_engine import ClickContext, PolicyEngine, glob_to_regex, is_search
 from yoriqnoma_core.safety.url_guard import HostGuard, check_url, route_of, same_origin, site_root
 from yoriqnoma_schemas import (
@@ -61,6 +65,7 @@ from yoriqnoma_schemas import (
     save_json,
 )
 
+STATUS_UZ = {"verified": "bajarildi", "failed": "bajarilmadi", "skipped": "o'tkazib yuborildi"}
 INTERACTIVE = {"click", "fill", "select", "check", "upload", "verify_email"}
 PAGE_CHANGING = {"goto", "click", "verify_email"}
 ACCOUNT_ACTIONS = {"register", "login"}
@@ -128,6 +133,9 @@ class Runner:
             editorial_is_ugc=False,
             ugc_headers=ugc_text_headers(blueprint),
         )
+        self.problems = ProblemLog(opts.base_url, self.ledger.ignore)
+        self.problems.load(run_dir / "problems.json")
+        self.extra_flows: list[Flow] = []  # flows the run itself found (change, delete)
         self.mailbox: Mailbox | None = (
             make_mailbox(opts.mailbox_kind, opts.mailbox_target) if opts.mailbox_target else None
         )
@@ -160,13 +168,16 @@ class Runner:
                 guard=guard,
                 read_only=opts.read_only,
             ),
+            self.problems,
         )
+        self.capturer.problems = self.problems
         self.results: dict[str, FlowResult] = {}
         self.object_status: dict[str, dict[str, str]] = {}
         self.privilege_checked: set[str] = set()
         self.notes: list[str] = []
         self.started_at = datetime.now(UTC)
         self.target_ids: set[str] = set()
+        self.maker = Maker(self) if opts.make_records and not opts.passive else None
 
     # --- setup --------------------------------------------------------------------
 
@@ -206,13 +217,15 @@ class Runner:
         for entity, ids in data.get("own_objects", {}).items():
             self.ledger.own_ids[entity] = set(ids)
         self.object_status = data.get("object_status", {})
+        for raw in data.get("extra_flows", []):
+            self._know_flow(Flow.model_validate(raw))
         self.accounts.registered = {(str(x[0]), str(x[1])) for x in data.get("registered", [])}
         self.ledger.test_values |= set(data.get("test_values", []))
         self.ledger.public_values |= set(data.get("public_values", []))
         self.firewall_log.extend(
             BlockedRequest.model_validate(b) for b in data.get("firewall_log", [])
         )
-        self.progress.log("info", f"davom ettirish: {len(self.results)} ta flow avval bajarilgan")
+        self.progress.log("info", f"davom ettirish: {len(self.results)} ta vazifa avval bajarilgan")
 
     def _save_progress(self) -> None:
         data = {
@@ -220,7 +233,8 @@ class Runner:
             "role": self.role,
             "flows": [r.model_dump(mode="json") for r in self.results.values()],
             "states": [s.model_dump(mode="json") for s in self.capturer.states],
-            "own_objects": {k: sorted(v) for k, v in self.ledger.own_ids.items()},
+            "own_objects": self._own_objects(),
+            "extra_flows": [f.model_dump(mode="json") for f in self.extra_flows],
             "object_status": self.object_status,
             "registered": sorted(list(x) for x in self.accounts.registered),
             "test_values": sorted(self.ledger.test_values | self.datagen.generated),
@@ -231,6 +245,28 @@ class Runner:
         tmp = self.progress_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(self.progress_path)
+
+    def _own_objects(self) -> dict[str, list[str]]:
+        """What the admin clean-up may still have to remove (the maker removes its own)."""
+        return {k: sorted(v) for k, v in self.ledger.own_ids.items() if k != OWN_ENTITY}
+
+    def _know_flow(self, flow: Flow) -> None:
+        if self.bp.flow(flow.id) is None:
+            self.extra_flows.append(flow)
+            self.bp = self.bp.model_copy(update={"flows": [*self.bp.flows, flow]})
+
+    def add_flow(self, flow: Flow, result: FlowResult) -> None:
+        """A flow found while the role's work was done: it joins the blueprint and the manual."""
+        self._know_flow(flow)
+        self.target_ids.add(flow.id)
+        self.results[flow.id] = result
+        self._tell(flow, result)
+        self._save_progress()
+
+    def _tell(self, flow: Flow, result: FlowResult) -> None:
+        level = "info" if result.status == "verified" else "warning"
+        text = f"{flow.title}: {STATUS_UZ[result.status]}"
+        self.progress.log(level, text + (f" ({result.reason})" if result.reason else ""))
 
     @staticmethod
     def _sends(flow: Flow, index: int) -> bool:
@@ -244,6 +280,11 @@ class Runner:
         # a form of check boxes alone («Bildirishnomalar» — «Saqlash») has nothing to type
         typed = any(s.action in {"fill", "select", "check", "upload"} for s in flow.steps[:index])
         return (typed or flow.action == "submit") and not is_search(name)
+
+    def _stays_unsent(self, flow: Flow) -> bool:
+        """A real person's account sends nothing; a form found behind a button is sent only
+        by the maker, which takes the record back."""
+        return self.opts.read_only or flow.source.startswith(f"{MAKE}button")
 
     def _check_cancel(self) -> None:
         if self.cancel.is_cancelled():
@@ -279,15 +320,56 @@ class Runner:
         try:
             await self._run_all(main)
             self._check_cancel()
+            if self.maker is not None:
+                await self.maker.edit_all()
             if self.opts.patching and not self.passive:
                 await self._patched_statuses()
             self._check_cancel()
             if self.opts.state_graph:
                 await self._state_graph()
+            if self.maker is not None:
+                await self.maker.delete_all()
             await self._run_all(final)
         finally:
-            await self.session.close()
+            try:
+                if self.maker is not None:  # after an error or a cancel too
+                    await self.maker.delete_all(capture=False)
+                await self._last_look()
+            finally:
+                await self.session.close()
         return self._write()
+
+    async def clean_up(self) -> None:
+        """Only take back what an earlier try of this run left on the site."""
+        self._load_progress()
+        self.maker = self.maker or Maker(self)
+        if not self.maker.ledger.pending():
+            return
+        await self.session.start()
+        try:
+            await self.maker.delete_all(capture=False, again=True)
+        finally:
+            await self.session.close()
+
+    async def _last_look(self) -> None:
+        """Faults that are known only at the end; the list goes to problems.json."""
+        for result in self.results.values():
+            if result.status == "failed" and not result.helper and result.reason:
+                flow = self.bp.flow(result.flow_id)
+                title = flow.title if flow else result.flow_id
+                if "sahifa ochilmadi" in result.reason:
+                    continue  # its 404 or 500 is already on the list
+                loading = "to'liq yuklanmadi" in result.reason
+                kind = "not_loaded" if loading else "failed_task"
+                name = "Sahifa to'liq yuklanmaydi" if loading else "Vazifa bajarilmadi"
+                self.problems.add(kind, name, title, result.reason)
+        for acc in self.session.contexts.values():
+            if acc.key.startswith(f"{self.role}:"):
+                cookies: list[Any] = []
+                with contextlib.suppress(PlaywrightError):
+                    cookies = list(await acc.context.cookies())
+                await self.problems.finish(cookies)
+        self.problems.save(self.run_dir / "problems.json")
 
     async def _run_all(self, flows: list[Flow]) -> None:
         for flow in flows:
@@ -297,11 +379,7 @@ class Runner:
                 continue
             result = await self._run_flow(flow, capture=flow.id in self.target_ids)
             self.results[flow.id] = result
-            level = "info" if result.status == "verified" else "warning"
-            self.progress.log(
-                level,
-                f"{flow.id}: {result.status}" + (f" — {result.reason}" if result.reason else ""),
-            )
+            self._tell(flow, result)
             self.progress.advance()
             self._save_progress()
 
@@ -321,7 +399,7 @@ class Runner:
             flows=flows,
             states=self.capturer.states,
             firewall_log=self.firewall_log,
-            own_objects={k: sorted(v) for k, v in self.ledger.own_ids.items()},
+            own_objects=self._own_objects(),
             test_values=sorted(self.ledger.test_values | self.datagen.generated),
             public_values=sorted(self.ledger.public_values),
             privilege_ok=True if f"{self.role}:A" in self.privilege_checked else None,
@@ -329,6 +407,8 @@ class Runner:
             pseudonym_scope=self.datagen.scope,
         )
         save_json(self.run_dir / "capture" / "capture.json", capture)
+        if self.extra_flows:  # the writer reads their steps from the blueprint
+            save_json(self.run_dir / "blueprint.json", self.bp)
         self._save_progress()
         return capture
 
@@ -341,13 +421,13 @@ class Runner:
         if self.accounts.needs_register(role, alias):
             register = self.bp.flow(f"{role}.register")
             if register is None:
-                raise StepFailed(f"«{role}» uchun ro'yxatdan o'tish flow'i yo'q")
+                raise StepFailed(f"«{role}» uchun ro'yxatdan o'tish formasi topilmadi")
             result = await self._run_flow(register, capture=False, alias=alias, nested=True)
             if result.status != "verified":
                 raise StepFailed(f"{alias} akkauntni ro'yxatdan o'tkazib bo'lmadi: {result.reason}")
         login = self.bp.flow(f"{role}.login")
         if login is None:
-            raise StepFailed(f"«{role}» uchun kirish flow'i yo'q")
+            raise StepFailed(f"«{role}» uchun kirish formasi topilmadi")
         result = await self._run_flow(login, capture=False, alias=alias, nested=True)
         if result.status != "verified":
             raise StepFailed(f"{alias} akkaunt bilan kirib bo'lmadi: {result.reason}")
@@ -357,10 +437,13 @@ class Runner:
         key = f"{role}:{alias}"
         if key in self.privilege_checked:
             return
+        self.problems.muted = True
         try:
             await privilege_check(acc.context, acc.firewall, self.bp, role, self.opts.base_url)
         except PrivilegedAccountError as exc:
             raise RunAborted(f"Imtiyoz tekshiruvi: {exc}. Ish to'xtatildi (SEC-6).") from exc
+        finally:
+            self.problems.muted = False
         self.privilege_checked.add(key)
 
     # --- objects ------------------------------------------------------------------
@@ -428,7 +511,7 @@ class Runner:
                 if r in self.results and self.results[r].status != "verified"
             ]
             if failed:
-                return result("skipped", "bog'liq flow bajarilmadi: " + ", ".join(failed))
+                return result("skipped", "oldingi vazifa bajarilmadi: " + ", ".join(failed))
         if depth > 6:
             return result("failed", "obyekt tayyorlash zanjiri juda chuqur")
 
@@ -534,6 +617,8 @@ class Runner:
             states.append(state.id)
 
         current = 0
+        makes = self.maker is not None and capture and flow.source.startswith(MAKE)
+        made: Made | None = None
         try:
             for i, step in enumerate(flow.steps):
                 current = i
@@ -548,7 +633,13 @@ class Runner:
                     )
                     if not allowed:
                         raise StepFailed(f"siyosat ruxsat bermadi: {why}")
-                if self.opts.read_only and self._sends(flow, i):
+                if makes and i == len(flow.steps) - 1:
+                    assert self.maker is not None
+                    refused = self.maker.refuses(flow)
+                    if refused is not None:
+                        raise StoppedAtConfirm(refused)
+                    made = await self.maker.before(page, flow, ctx.marker)
+                elif self._stays_unsent(flow) and self._sends(flow, i):
                     target = step.target.describe() if step.target else "-"
                     raise StoppedAtConfirm(f"{target}: akkaunt egasiniki, forma yuborilmadi")
                 await executor.run(step)
@@ -556,6 +647,8 @@ class Runner:
                 if self.opts.step_delay_ms:
                     await asyncio.sleep(self.opts.step_delay_ms / 1000)
             await snap(len(flow.steps))
+            if made is not None and self.maker is not None:
+                await self.maker.after(page, acc, made)
         except StoppedAtConfirm as exc:
             try:
                 await snap(len(flow.steps) - 1)

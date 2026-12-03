@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ manual.project }} — {{ manual.role_label }} uchun yo'riqnoma</title>
 <link rel="stylesheet" href="assets/style.css">
-</head>
+{% if style_css %}<style>{{ style_css }}</style>
+{% endif %}</head>
 <body>
 <aside class="toc" id="toc">
   <div class="brand">{{ manual.project }}</div>

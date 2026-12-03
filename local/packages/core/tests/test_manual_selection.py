@@ -386,3 +386,14 @@ def test_pptx_site_paths_are_links() -> None:
     # no site, no links; «a/b» or «Ism/familiya» in a word is not a path
     assert link_parts(text, None) == [(text, None)]
     assert all(u is None for _, u in link_parts("Ism/familiya va 1/2", "http://h.uz"))
+
+
+def test_the_marker_is_on_the_row_that_was_used() -> None:
+    from yoriqnoma_core.writer.assemble import same_place
+
+    row = "tr:nth-of-type({}) > td:nth-of-type(3) > button:nth-of-type(2)"
+    pressed = "#rows > " + row.format(3)
+    assert same_place("tbody > " + row.format(3), pressed)
+    assert not same_place("tbody > " + row.format(1), pressed)
+    assert same_place("#ok", "#ok") and not same_place("#ok", "#no")
+    assert not same_place(None, pressed)

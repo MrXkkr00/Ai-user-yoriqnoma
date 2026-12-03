@@ -17,6 +17,7 @@ from yoriqnoma_core.explorer.datagen import DataGen
 from yoriqnoma_core.explorer.firewall import Firewall
 from yoriqnoma_core.explorer.ocr import OcrEngine
 from yoriqnoma_core.explorer.options import ExploreOptions
+from yoriqnoma_core.explorer.problems import ProblemLog
 from yoriqnoma_core.explorer.pseudonymize import PrivacyLedger
 from yoriqnoma_core.explorer.session import BrowserSession
 from yoriqnoma_core.safety.policy_engine import PolicyEngine, glob_to_regex
@@ -63,6 +64,7 @@ class ScoutKit:
         session = BrowserSession(
             opts,
             lambda: Firewall(engine, ledger, set(), log=log, guard=guard, read_only=opts.read_only),
+            ProblemLog(opts.base_url, ledger.ignore),
         )
         return cls(
             opts=opts,

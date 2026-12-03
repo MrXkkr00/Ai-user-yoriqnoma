@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
@@ -26,8 +27,8 @@ def system_status(request: HttpRequest) -> HttpResponse:
 
 
 def internet_state(request: HttpRequest) -> dict[str, bool]:
-    """Context processor: the box at the top of every page."""
-    return {"internet_off": not net.online()}
+    """Context processor: the box at the top of every page, and what is shown at all."""
+    return {"internet_off": not net.online(), "show_code": settings.SHOW_CODE_FEATURES}
 
 
 @require_POST

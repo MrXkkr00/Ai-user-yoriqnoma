@@ -1,8 +1,5 @@
 <ul class="checks">
   {% for c in checks %}
-  <li class="{% if c.ok %}ok{% else %}bad{% endif %}">
-    <strong>{{ c.name }}:</strong> {{ c.message }}
-    {% if c.fix %}<div class="fix">{{ c.fix }}</div>{% endif %}
-  </li>
+  <li class="{% if not c.ok %}bad{% endif %}"><span><b>{{ c.name }}:</b> {{ c.message }}{% if c.fix %}<br><span class="hint">{{ c.fix }}</span>{% endif %}</span></li>
   {% endfor %}
 </ul>

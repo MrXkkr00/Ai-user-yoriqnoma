@@ -55,6 +55,16 @@ class Run(models.Model):
         return f"Run {self.pk} ({self.output}, {self.role or '-'})"
 
     @property
+    def role_label(self) -> str:
+        """The role's name as the person knows it."""
+        if not self.role:
+            return ""
+        account = self.project.accounts.filter(role=self.role).first()
+        if account is not None and account.label:
+            return str(account.label)
+        return str((self.stats or {}).get("role_label") or self.role)
+
+    @property
     def finished(self) -> bool:
         return self.status in {"done", "failed", "cancelled"}
 
@@ -74,7 +84,7 @@ class Run(models.Model):
         """Result numbers with Uzbek names (the cleanup report has its own block)."""
         rows: list[tuple[str, str]] = []
         for key, value in (self.stats or {}).items():
-            if key == "cleanup" or isinstance(value, (dict, list)):
+            if key in {"cleanup", "made", "role_label"} or isinstance(value, (dict, list)):
                 continue
             shown = f"{value:g}".replace(".", ",") if isinstance(value, float) else str(value)
             if key == "coverage":
@@ -115,3 +125,29 @@ class InputRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind}: {self.message[:60]}"
+
+
+class RunMessage(models.Model):
+    """A line of the chat of one result: a request or the answer to it."""
+
+    AUTHORS = [("user", "Foydalanuvchi"), ("bot", "Dastur")]
+    KINDS = [("ask", "So'rov"), ("undo", "Qaytarish")]
+    STATES = [
+        ("queued", "Navbatda"),
+        ("running", "Bajarilmoqda"),
+        ("done", "Bajarildi"),
+        ("failed", "Bajarilmadi"),
+    ]
+
+    run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="messages")
+    author = models.CharField(max_length=4, choices=AUTHORS)
+    kind = models.CharField(max_length=4, choices=KINDS, default="ask")
+    text = models.TextField()
+    state = models.CharField(max_length=8, choices=STATES, default="queued")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return f"{self.author}: {self.text[:60]}"

@@ -15,6 +15,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image
 
 from yoriqnoma_core.render.images import RenderedImage, render_step_image, trim_rows
+from yoriqnoma_core.render.style import load_style, style_css
 from yoriqnoma_core.writer.templates_uz import PATCHED_NOTE
 from yoriqnoma_schemas import CaptureRun, Manual, State, load_json
 
@@ -186,6 +187,8 @@ def build_context(
         "faq": manual.faq,
         "generated": manual.generated_at.astimezone(UZ_TZ).strftime("%Y-%m-%d %H:%M"),
         "coverage_total": coverage_line(manual),
+        "style": load_style(capture_dir.parent),
+        "style_css": style_css(load_style(capture_dir.parent)),
     }
     return ctx, images
 

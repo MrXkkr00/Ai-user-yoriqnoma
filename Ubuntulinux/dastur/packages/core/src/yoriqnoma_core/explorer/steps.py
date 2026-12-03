@@ -18,6 +18,7 @@ from playwright.async_api import Locator, Page
 from yoriqnoma_core.explorer.datagen import DataGen, Identity
 from yoriqnoma_core.explorer.mailbox import Mailbox, MailTimeout
 from yoriqnoma_core.explorer.options import HumanInput
+from yoriqnoma_core.safety.making import is_marker
 from yoriqnoma_core.safety.url_guard import site_root
 from yoriqnoma_schemas import Step, Target
 
@@ -45,6 +46,7 @@ class StepContext:
     timeout_ms: int
     sample_file: str | None = None
     api_errors: list[str] = field(default_factory=list)
+    marker: str = ""  # the value typed into the marker field of a form that makes a record
 
 
 def resolve_path(path: str, objects: dict[str, str]) -> str:
@@ -79,6 +81,11 @@ async def locate(page: Page, target: Target, timeout_ms: int) -> Locator:
         for loc in candidates:
             try:
                 if await loc.count() > 0 and await loc.first.is_visible():
+                    if target.css and await loc.count() > 1:
+                        # several of that name (a button and the one in its dialog)
+                        exact = page.locator(target.css)
+                        if await exact.count() == 1 and await exact.is_visible():
+                            return exact
                     return loc.first
             except PlaywrightError:
                 continue
@@ -189,12 +196,18 @@ class StepExecutor:
         assert step.target is not None and step.data is not None
         loc = await locate(self.page, step.target, self.ctx.timeout_ms)
         label = step.target.label or step.target.name or ""
-        await loc.fill(value_for(step.data, self.ctx, step.rules, label))
+        value = value_for(step.data, self.ctx, step.rules, label)
+        if is_marker(step):
+            self.ctx.marker = value
+        await loc.fill(value)
 
     async def _select(self, step: Step) -> None:
         assert step.target is not None and step.data is not None
         loc = await locate(self.page, step.target, self.ctx.timeout_ms)
-        if step.data in {"fake:option", "literal:"}:
+        tag = await loc.evaluate("el => el.tagName")
+        if tag != "SELECT":
+            await self._choose(loc, step.target)
+        elif step.data in {"fake:option", "literal:"}:
             values: list[str] = await loc.evaluate(
                 "el => [...el.options].map(o => o.value).filter(v => v !== '')"
             )
@@ -208,6 +221,22 @@ class StepExecutor:
             except PlaywrightError:
                 await loc.select_option(label=value)
         await self._wait()
+
+    async def _choose(self, loc: Locator, target: Target) -> None:
+        """A radio button, or a list drawn by the site itself: its first choice."""
+        if await loc.get_attribute("type") == "radio":
+            await loc.check()
+            return
+        await loc.click()
+        options = self.page.locator(
+            "[role=option]:visible, .ant-select-item-option:visible, "
+            ".el-select-dropdown__item:visible"
+        )
+        try:
+            await options.first.wait_for(timeout=3000)
+            await options.first.click()
+        except PlaywrightError as exc:
+            raise StepFailed(f"tanlov bo'sh: {target.describe()}") from exc
 
     async def _check(self, step: Step) -> None:
         assert step.target is not None

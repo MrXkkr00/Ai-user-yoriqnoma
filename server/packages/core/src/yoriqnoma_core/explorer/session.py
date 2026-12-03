@@ -19,6 +19,7 @@ from playwright.async_api import Error as PlaywrightError
 
 from yoriqnoma_core.explorer.firewall import Firewall
 from yoriqnoma_core.explorer.options import ExploreOptions
+from yoriqnoma_core.explorer.problems import ProblemLog
 from yoriqnoma_core.explorer.ready import track
 from yoriqnoma_core.safety.url_guard import internet_allowed, same_origin
 from yoriqnoma_schemas import NetCall
@@ -41,8 +42,11 @@ class AccountContext:
 
 
 class BrowserSession:
-    def __init__(self, opts: ExploreOptions, make_firewall: object) -> None:
+    def __init__(
+        self, opts: ExploreOptions, make_firewall: object, problems: ProblemLog | None = None
+    ) -> None:
         self.opts = opts
+        self.problems = problems
         self._make_firewall = make_firewall
         self._pw: Playwright | None = None
         self._browser: Browser | None = None
@@ -90,6 +94,8 @@ class BrowserSession:
         await context.route("**/*", firewall.handle)
         page = await context.new_page()
         track(page)
+        if self.problems is not None:
+            self.problems.watch(page)
         acc = AccountContext(key, context, page, firewall)
 
         def on_response(response: Response) -> None:

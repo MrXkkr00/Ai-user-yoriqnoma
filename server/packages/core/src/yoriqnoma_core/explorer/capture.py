@@ -22,6 +22,7 @@ from playwright.async_api import Page
 
 from yoriqnoma_core.explorer import js
 from yoriqnoma_core.explorer.ocr import OcrEngine, check_images
+from yoriqnoma_core.explorer.problems import ProblemLog, template
 from yoriqnoma_core.explorer.pseudonymize import NEUTRAL_AVATAR, PrivacyLedger
 from yoriqnoma_core.explorer.ready import LAZY_IMAGES_JS, PageNotReady, wait_ready
 from yoriqnoma_core.explorer.session import path_template
@@ -55,6 +56,7 @@ class Capturer:
     # links that stay out of the text (default: all forbidden ones) and the role's own pages
     text_patterns: list[str] | None = None
     role_patterns: list[str] = field(default_factory=list)
+    problems: ProblemLog | None = None
     states: list[State] = field(default_factory=list)
     stats: CaptureStats = field(default_factory=CaptureStats)
     _counter: int = 0
@@ -164,11 +166,17 @@ class Capturer:
                 counts["other:painted"] = counts.get("other:painted", 0) + 1
         # a link to the admin or to another role's page: seen in the picture as the account
         # sees it, but never named in the manual's text
-        not_for_text = [
-            BBox(x=link["x"], y=link["y"], w=link["w"], h=link["h"])
+        foreign: list[dict[str, Any]] = [
+            link
             for link in await page.evaluate(js.FORBIDDEN_LINKS, self.text_forbidden())
             if not self._role_page(str(link["path"]))
         ]
+        not_for_text = [BBox(x=k["x"], y=k["y"], w=k["w"], h=k["h"]) for k in foreign]
+        if self.problems is not None:
+            signed_in = account != "guest"
+            await self.problems.inspect(
+                page, sorted({template(str(k["path"])) for k in foreign}) if signed_in else ()
+            )
 
         raw_elements: list[dict[str, Any]] = await page.evaluate(
             js.COLLECT_ELEMENTS, self.max_height

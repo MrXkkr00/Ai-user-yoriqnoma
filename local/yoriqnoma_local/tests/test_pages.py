@@ -8,12 +8,12 @@ from yoriqnoma_local.health import Check
 pytestmark = pytest.mark.django_db
 
 
-def test_home_page_greets_in_uzbek_and_loads_htmx(client: Client) -> None:
+def test_home_page_is_in_uzbek_and_loads_htmx(client: Client) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
     body = response.content.decode()
-    assert "Salom!" in body
+    assert "Yangi loyiha" in body
     assert 'lang="uz"' in body
     assert "vendor/htmx.min.js" in body
     assert 'hx-get="/system-status/"' in body
@@ -41,7 +41,7 @@ def test_system_status_partial(client: Client, monkeypatch: pytest.MonkeyPatch) 
 
     body = response.content.decode()
     assert response.status_code == 200
-    assert "Tizim holati" in body and "ollama pull x" in body
+    assert "ishlayapti" in body and "ollama pull x" in body
 
 
 def test_pages_reject_post(client: Client) -> None:

@@ -7,10 +7,12 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from projects.forms import AccountForm, ProjectForm, UploadBlueprintForm
+from projects.forms import AccountForm, AccountRow, NewRunForm, ProjectForm, UploadBlueprintForm
 from projects.models import Project, ProjectAccount
+from projects.problems import site_problems
 from projects.services import (
     BlueprintError,
+    RoleOption,
     add_account,
     delete_account,
     delete_project,
@@ -36,7 +38,7 @@ TABS = [
 
 @require_http_methods(["GET", "POST"])
 def project_new(request: HttpRequest) -> HttpResponse:
-    form = ProjectForm(request.POST or None, initial={"mode": "account"})  # 2nd card first
+    form = ProjectForm(request.POST or None, initial={"mode": "account"})
     if request.method == "POST" and form.is_valid():
         project = form.save(commit=False)
         project.slug = unique_slug(project.name)
@@ -45,7 +47,7 @@ def project_new(request: HttpRequest) -> HttpResponse:
             form.save_account(project)
         messages.success(request, "Loyiha yaratildi. Endi «Tekshirish» tugmasini bosing.")
         return redirect("project-detail", project.pk)
-    return render(request, "projects/form.html", {"form": form, "project": None})
+    return render(request, "projects/form.html", _form_ctx(form, None))
 
 
 @require_http_methods(["GET", "POST"])
@@ -56,7 +58,18 @@ def project_edit(request: HttpRequest, pk: int) -> HttpResponse:
         form.save()
         messages.success(request, "Saqlandi.")
         return redirect("project-detail", project.pk)
-    return render(request, "projects/form.html", {"form": form, "project": project})
+    return render(request, "projects/form.html", _form_ctx(form, project))
+
+
+def _form_ctx(form: ProjectForm, project: Project | None) -> dict[str, Any]:
+    return {
+        "form": form,
+        "project": project,
+        "modes": form.modes,
+        "code_modes": any(key in {"code", "code_admin"} for key, _ in form.modes),
+        "mode": form["mode"].value() or form.modes[0][0],
+        "empty_row": AccountRow(),
+    }
 
 
 def project_check(request: HttpRequest, pk: int) -> HttpResponse:
@@ -72,18 +85,23 @@ def project_check(request: HttpRequest, pk: int) -> HttpResponse:
 def project_detail(request: HttpRequest, pk: int) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
     version = project.current_blueprint()
-    roles: list[Any] = []
+    roles: list[RoleOption] = []
     if version is not None:
         bp, _ = effective_blueprint(version)
         roles = role_options(project, bp)
+    formats = NewRunForm.base_fields["formats"]
     return render(
         request,
         "projects/detail.html",
         {
             "project": project,
             "version": version,
-            "roles": roles,
-            "runs": project.runs.all()[:20],
+            "usable": [r for r in roles if r.selectable],
+            "excluded": [r for r in roles if not r.selectable],
+            "formats": formats.choices,  # type: ignore[attr-defined]
+            "default_formats": formats.initial,
+            "runs": project.runs.select_related("project")[:20],
+            "problems": site_problems(project),
             "accounts": project.accounts.all(),
             "account_form": AccountForm(),
             "upload_form": UploadBlueprintForm(),
@@ -157,7 +175,7 @@ def blueprint_view(request: HttpRequest, pk: int) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
     version = project.current_blueprint()
     if version is None:
-        messages.error(request, "Avval loyihani skanerlang yoki blueprint yuklang.")
+        messages.error(request, "Avval «Tekshirish» tugmasini bosing.")
         return redirect("project-detail", pk)
     tab = request.GET.get("tab", "roles")
     raw = raw_blueprint(version)

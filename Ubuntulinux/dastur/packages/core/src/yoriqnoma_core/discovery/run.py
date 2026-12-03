@@ -32,6 +32,7 @@ from yoriqnoma_core.discovery.js_routes import (
     source_map_url,
 )
 from yoriqnoma_core.discovery.kit import ScoutKit
+from yoriqnoma_core.discovery.making import OpenedForm, find_opened_forms
 from yoriqnoma_core.discovery.urls import clean_url, path_of, template_path
 from yoriqnoma_core.discovery.validation_probe import apply_messages, probe_form
 from yoriqnoma_core.explorer.datagen import Identity
@@ -43,6 +44,7 @@ from yoriqnoma_core.explorer.options import (
     ProgressSink,
 )
 from yoriqnoma_core.explorer.privilege import PrivilegedAccountError, privilege_check
+from yoriqnoma_core.explorer.problems import template
 from yoriqnoma_core.explorer.steps import StepContext, StepExecutor, StepFailed
 from yoriqnoma_core.safety.url_guard import site_root
 from yoriqnoma_core.writer.providers.base import LLMProvider
@@ -184,6 +186,23 @@ def provisional(base_url: str, role: str, self_signup: bool, admin_paths: list[s
     )
 
 
+def _linked(base_url: str, *crawls: CrawlResult | None) -> set[str]:
+    """Addresses (as templates) that some page of the site links to."""
+    out: set[str] = set()
+    for crawl_result in crawls:
+        for seen in crawl_result.pages.values() if crawl_result else []:
+            for link in seen.links:
+                url = clean_url(str(link.get("href") or ""), seen.url or base_url)
+                if url:
+                    out.add(template(url))
+    return out
+
+
+def _mute(kit: ScoutKit, on: bool) -> None:
+    if kit.session.problems is not None:
+        kit.session.problems.muted = on
+
+
 async def discover_site(
     kit: ScoutKit,
     inp: DiscoveryInput,
@@ -192,6 +211,8 @@ async def discover_site(
     cancel: CancelToken,
 ) -> Blueprint:
     """The kit's session must not be started yet; it is started and closed here."""
+    guest: CrawlResult | None = None
+    member: CrawlResult | None = None
     await kit.session.start()
     try:
         guest_ctx = await kit.session.account("guest")
@@ -220,9 +241,9 @@ async def discover_site(
         auth = await find_auth_forms(guest, None if inp.passive else inp.classify)
         signup_choices = signup_roles(auth.register_raw) if auth.register_raw else []
         self_signup = not inp.accounts and auth.register is not None and inp.allow_signup
-        member: CrawlResult | None = None
         verify_email = False
         agent_flows = []
+        opened_forms: list[OpenedForm] = []
         probed: dict[str, Form] = {}
         notes: list[str] = list(auth.notes)
 
@@ -258,6 +279,7 @@ async def discover_site(
                     {t for t in set(guest.pages) | js_pages if ADMIN_PATH.search(t)} | {"/admin"}
                 )
                 probe_bp = provisional(inp.base_url, inp.role, self_signup, admin_paths)
+                _mute(kit, True)
                 try:
                     await privilege_check(
                         role_ctx.context, role_ctx.firewall, probe_bp, inp.role, inp.base_url
@@ -266,6 +288,8 @@ async def discover_site(
                     raise DiscoveryFailed(
                         f"Akkaunt adminga o'xshash huquqqa ega: {exc}. Ish to'xtatildi (SEC-6)."
                     ) from exc
+                finally:
+                    _mute(kit, False)
                 walled = [p.url for p in guest.pages.values() if p.login_wall]
                 concrete = [
                     u for u in (clean_url(p, inp.base_url) for p in js_pages if ":" not in p) if u
@@ -283,6 +307,21 @@ async def discover_site(
                 )
                 progress.advance(len(member.pages))
                 progress.log("info", f"«{inp.role}» sifatida {len(member.pages)} ta sahifa topildi")
+                _mute(kit, True)  # requests are held back on purpose meanwhile
+                opened_forms = await find_opened_forms(
+                    role_ctx.page,
+                    {
+                        tpl: seen
+                        for tpl, seen in member.pages.items()
+                        if tpl not in guest.pages or guest.pages[tpl].login_wall
+                    },
+                    role_ctx.firewall,
+                    kit.capturer.settle,
+                    lambda path: kit.engine.allows_path(path) and not ADMIN_PATH.search(path),
+                )
+                _mute(kit, False)
+                if opened_forms:
+                    progress.log("info", f"tugma bilan ochiladigan formalar: {len(opened_forms)}")
                 if kit.opts.environment == "staging":
                     for tpl, seen in member.pages.items():
                         if ":" in tpl or tpl in guest.pages and not guest.pages[tpl].login_wall:
@@ -318,6 +357,9 @@ async def discover_site(
                 else:
                     notes.append("LLM agenti ishlatilmadi: faqat avtomatik razvedka")
     finally:
+        if kit.session.problems is not None:  # kit.run_dir is the run's «scout» folder
+            kit.session.problems.keep_linked(_linked(inp.base_url, guest, member))
+            kit.session.problems.save(kit.run_dir.parent / "problems.json")
         await kit.session.close()
 
     for note in notes:
@@ -339,10 +381,11 @@ async def discover_site(
         extra_deny=inp.extra_deny,
         public_values=kit.ledger.public_values,
         generator=inp.generator,
+        opened_forms=opened_forms,
     )
     progress.log(
         "info",
-        f"razvedka blueprint'i: {len(bp.pages)} sahifa, {len(bp.flows)} flow, "
-        f"{len(bp.excluded)} chiqarib tashlangan",
+        f"sayt o'rganildi: {len(bp.pages)} ta sahifa, {len(bp.flows)} ta vazifa, "
+        f"{len(bp.excluded)} ta sahifa chiqarib tashlandi",
     )
     return bp

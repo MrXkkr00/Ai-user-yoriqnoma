@@ -59,6 +59,7 @@ DEFAULT_FORMATS = ("html", "pdf", "docx", "pptx")
 # page template), and the agent then picks the tasks worth a manual.
 DISCOVERY_MAX_PAGES = 150
 DISCOVERY_AGENT_STEPS = 30
+DISCOVERY_VERSION = 2  # 2: also the forms that make something (TZ FR-E13)
 
 
 class DeleteBlocked(RuntimeError):
@@ -82,6 +83,8 @@ def block_reason(run: Run) -> str:
     """Why this run must not be deleted now ('' when it may be)."""
     if run.status in ACTIVE_STATUSES:
         return "Ish hali ishlayapti: avval uni bekor qiling."
+    if run.messages.filter(state__in=["queued", "running"]).exists():
+        return "Chatdagi so'rov hali bajarilmoqda: tugashini kuting."
     from yoriqnoma_core.provision.base import Ledger
 
     ledger = Path(run.run_dir) / "provision.json"
@@ -122,7 +125,7 @@ def start_run(
     """Create a run (one per role) and queue it. ``blueprint`` output finishes at once."""
     version = project.current_blueprint()
     if version is None:
-        raise RunError("Avval loyihani skanerlang yoki blueprint yuklang")
+        raise RunError("Avval «Tekshirish» tugmasini bosing")
     bp, _ = effective_blueprint(version)
     if output == "blueprint" and project.discovers_site:
         raise RunError(
@@ -367,11 +370,11 @@ def explore_options(
     }
     for role, aliases in (created or {}).items():  # test users made through the admin
         accounts.setdefault(role, {}).update(aliases)
-    if project.mode == "account" and run.role:
-        # mode 2: the role name is only a title; the one given account is the run's account,
+    if project.mode == "account" and run.role and run.role not in accounts:
+        # mode 2: a role's name is only a title; the only given account is the run's account,
         # whatever role id it was saved under (the name may have changed since the check)
-        given = next((a for a in accounts.values() if a.get("A")), None)
-        accounts = {run.role: given} if given else {}
+        given = [a for a in accounts.values() if a.get("A")]
+        accounts = {run.role: given[0]} if len(given) == 1 else {}
     mailbox_kind, mailbox_dir = auto_mailbox(project, mailbox_target)
     return ExploreOptions(
         base_url=project.base_url,
@@ -382,7 +385,9 @@ def explore_options(
         mailbox_target=mailbox_dir,
         allow_private=True,  # the local app may study a site on 127.0.0.1 (TZ SEC-10)
         headless=True,
-        read_only=project.mode == "account",  # a real person's login: nothing is sent
+        # a real person's login: nothing is sent but the records the run makes and deletes
+        read_only=project.mode == "account",
+        make_records=project.discovers_site and project.make_records,
         device_scale_factor=2.0,  # sharp images in the manual (2x)
         pseudonym_key=SecretBytes(pseudonym_key()),
         run_id=Path(run.run_dir).name,
@@ -513,10 +518,8 @@ def discover_blueprint(
     bp = _discover(
         run, label, created.get(run.role, {}), Path(run.run_dir), human, progress, cancel
     )
-    known = {r.id for r in bp.roles}
-    kept = [r for r in roles_bp.roles if r.id not in known]  # roles read from the admin panel
-    if kept:
-        bp = bp.model_copy(update={"roles": [*bp.roles, *kept]})
+    # the other roles, with what is already known about them
+    bp = combine_roles(roles_bp, [bp, roles_bp] if roles_bp.flows else [bp])
     version = _discovered_version(run, bp)
     Run.objects.filter(pk=run.pk).update(blueprint=version)
     return bp
@@ -536,8 +539,8 @@ class _CheckHuman:
 class _CheckProgress:
     """Shows what the check is doing under «Tekshirish» (project.check_error while running)."""
 
-    def __init__(self, project_id: int, db: _DbThread) -> None:
-        self.project_id, self.db = project_id, db
+    def __init__(self, project_id: int, db: _DbThread, prefix: str = "") -> None:
+        self.project_id, self.db, self.prefix = project_id, db, prefix
         self.done, self.last, self.at = 0, "", 0.0
 
     def stage(self, name: str, total: int) -> None:
@@ -558,41 +561,66 @@ class _CheckProgress:
         if time.monotonic() - self.at < 2:
             return
         self.at = time.monotonic()
-        text = f"{self.done} qadam bajarildi. {self.last}"[:500]
+        text = f"{self.prefix}{self.done} qadam bajarildi. {self.last}"[:500]
         self.db(lambda: Project.objects.filter(pk=self.project_id).update(check_error=text))
 
 
 def discover_at_check(project: Project, version: BlueprintVersion) -> BlueprintVersion:
-    """Mode 2 «Tekshirish»: sign in with the given account and study the site now, so the
-    project page shows its pages and tasks; the run then uses this blueprint (no second crawl).
+    """Mode 2 «Tekshirish»: sign in with each given account and study the site now, so the
+    project page shows its pages and tasks; a run then uses this blueprint (no second crawl).
     Runs in a Huey worker, never in a view."""
     from projects.services import _new_version
 
     roles_bp = load_json(version.path, Blueprint)
-    role_id = str((version.stats or {}).get("account_role") or "")
-    role = roles_bp.role(role_id)
     work_dir = _check_dir(project)
-    probe = Run(project=project, role=role_id, run_dir=str(work_dir))  # never saved
     db = _DbThread()
+    found: list[Blueprint] = []
+    notes: list[str] = []
     try:
-        bp = _discover(
-            probe,
-            role.label if role else role_id,
-            {},
-            work_dir,
-            _CheckHuman(),
-            _CheckProgress(project.pk, db),
-            NeverCancel(),
-        )
+        for role in roles_bp.selectable_roles():
+            role_dir = work_dir / role.id
+            role_dir.mkdir(parents=True, exist_ok=True)
+            probe = Run(project=project, role=role.id, run_dir=str(role_dir))  # never saved
+            progress = _CheckProgress(project.pk, db, f"«{role.label}»: ")
+            progress.log("info", "sayt o'rganilmoqda")
+            try:
+                found.append(
+                    _discover(
+                        probe, role.label, {}, role_dir, _CheckHuman(), progress, NeverCancel()
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001 - reported, the other roles go on
+                if len(roles_bp.selectable_roles()) == 1:
+                    raise
+                notes.append(f"«{role.label}»: {' '.join(str(exc).split())}"[:400])
     finally:
         db.close()
-    stats = {
-        "account_role": role_id,
+    if not found:
+        raise RunAborted("Hech bir rol bilan sayt o'rganilmadi. " + " ".join(notes))
+    bp = combine_roles(roles_bp, found)
+    stats = dict(version.stats or {})
+    stats.update(_discovery_stats(bp, notes))
+    return _new_version(project, bp, "discovered", stats=stats)
+
+
+def _discovery_stats(bp: Blueprint, notes: list[str]) -> dict[str, Any]:
+    return {
         "flows": len(bp.flows),
         "pages": sum(1 for p in bp.pages if p.kind == "page"),
         "discovered_at_check": True,
+        "discovery": DISCOVERY_VERSION,
+        "check_notes": notes,
     }
-    return _new_version(project, bp, "discovered", stats=stats)
+
+
+def studied(run: Run, bp: Blueprint) -> bool:
+    """«Tekshirish» has studied the site for this role, with today's way of studying."""
+    stats = run.blueprint.stats or {}
+    return (
+        bool(stats.get("discovered_at_check"))
+        and stats.get("discovery") == DISCOVERY_VERSION
+        and any(f.role == run.role for f in bp.flows)
+    )
 
 
 def _check_dir(project: Project) -> Path:
@@ -706,14 +734,7 @@ def discover_roles_at_check(project: Project, version: BlueprintVersion) -> Blue
         raise RunAborted("Hech bir rol bilan sayt o'rganilmadi. " + " ".join(notes))
     bp = combine_roles(roles_bp, found)
     stats = dict(version.stats or {})
-    stats.update(
-        {
-            "flows": len(bp.flows),
-            "pages": sum(1 for p in bp.pages if p.kind == "page"),
-            "discovered_at_check": True,
-            "check_notes": notes,
-        }
-    )
+    stats.update(_discovery_stats(bp, notes))
     return _new_version(project, bp, "discovered", stats=stats)
 
 
@@ -744,10 +765,16 @@ def execute_run(run_id: int) -> Run:
         bp, notes = effective_blueprint(run.blueprint)
         for note in notes:
             log(run, "info", note, "explore")
+        info = bp.role(run.role)
+        run.stats = {**(run.stats or {}), "role_label": info.label if info else run.role}
+        run.save(update_fields=["stats"])
         provider = provider_for(run) if run.output == "full" else None
         if provider is not None:
             provider.check()  # fail early with a clear message (FR-L11)
-        capture = explore_with_test_users(run, bp, run_dir, human, progress, cancel)
+        try:
+            capture = explore_with_test_users(run, bp, run_dir, human, progress, cancel)
+        finally:
+            note_made(run)
         verified = sum(1 for f in capture.flows if not f.helper and f.status == "verified")
         total = sum(1 for f in capture.flows if not f.helper)
         stats: dict[str, Any] = {
@@ -811,8 +838,8 @@ def explore_with_test_users(
 ) -> CaptureRun:
     """Explore; in admin modes with test users made before and removed right after."""
     if run.project.mode == "account":
-        # mode 2: the owner's account of one role; nothing is created, nothing to clean up
-        if (run.blueprint.stats or {}).get("discovered_at_check") and bp.pages:
+        # mode 2: the owner's account of the role; the run takes its own records back itself
+        if studied(run, bp):
             log(run, "info", "«Tekshirish»da o'rganilgan sahifalar ishlatilmoqda", "explore")
         else:
             log(run, "info", "Berilgan akkaunt bilan sayt o'rganilmoqda", "explore")
@@ -839,8 +866,7 @@ def explore_with_test_users(
         )
         created = asyncio.run(session.create(needed_roles(run, bp)))
         if run.project.mode == "admin":
-            checked = (run.blueprint.stats or {}).get("discovered_at_check")
-            if checked and bp.flows_for_role(run.role):
+            if studied(run, bp):
                 log(run, "info", "«Tekshirish»da o'rganilgan sahifalar ishlatilmoqda", "explore")
             else:
                 bp = discover_blueprint(run, bp, created, human, progress, cancel)
@@ -860,6 +886,44 @@ def explore_with_test_users(
         db.close()
 
 
+def note_made(run: Run) -> None:
+    """What the run made on the site and whether all of it was taken back (TZ FR-E13)."""
+    from yoriqnoma_core.explorer.maker import MadeLedger
+
+    ledger = MadeLedger.load(Path(run.run_dir) / "made.json")
+    if not ledger.records:
+        return
+    stats = dict(Run.objects.get(pk=run.pk).stats or {})
+    stats["made"] = ledger.report()
+    Run.objects.filter(pk=run.pk).update(stats=stats)
+    run.stats = stats
+
+
+def retry_made(run: Run) -> None:
+    """Take back the records of the run that are still on the site (mode 2: the role's login)."""
+    from yoriqnoma_core.explorer.maker import MadeLedger
+    from yoriqnoma_core.pipeline import run_clean_up
+
+    run_dir = Path(run.run_dir)
+    if not MadeLedger.load(run_dir / "made.json").pending():
+        return
+    bp = load_json(run_dir / "blueprint.json", Blueprint)
+    db = _DbThread()
+    try:
+        asyncio.run(
+            run_clean_up(
+                bp,
+                run_dir,
+                explore_options(run),
+                DbHumanInput(run.pk, db),
+                DbProgressSink(run.pk, db),
+            )
+        )
+    finally:
+        db.close()
+    note_made(run)
+
+
 def own_objects_of(run_dir: Path) -> dict[str, list[str]]:
     """Objects the test users made (capture.json, or progress.json if it stopped early)."""
     import json
@@ -874,11 +938,18 @@ def own_objects_of(run_dir: Path) -> dict[str, list[str]]:
 
 
 def retry_cleanup(run_id: int) -> Run:
-    """«Tozalashni qayta urinish»: remove what is still on the site from provision.json."""
+    """«Tozalashni qayta urinish»: remove what is still on the site (made.json, provision.json)."""
     from projects.admin_access import ProvisionSession, report_dict
 
     run = Run.objects.select_related("project").get(pk=run_id)
     run_dir = Path(run.run_dir)
+    if run.project.mode == "account":
+        try:
+            retry_made(run)
+        except Exception as exc:  # noqa: BLE001 - shown on the run page
+            log(run, "error", f"Tozalash ishlamadi: {' '.join(str(exc).split())[:300]}", "explore")
+        run.refresh_from_db()
+        return run
     db = _DbThread()
     session = ProvisionSession(
         run.project,
@@ -915,25 +986,38 @@ def resume_run(run: Run) -> Run:
     return run
 
 
+def file_kind(rel: str) -> str:
+    """The short sign before a file's name."""
+    if rel.endswith("index.html"):
+        return "HTML"
+    if rel.endswith(("coverage_report.html", "changelog.md", "scan_report.md")):
+        return "Hisobot"
+    return Path(rel).suffix[1:].upper()
+
+
 def run_files(run: Run) -> list[dict[str, Any]]:
     """Downloadable results of a run (only files inside run_dir)."""
     base = Path(run.run_dir)
-    names = [("dist/html/index.html", "Yo'riqnoma (HTML)")]
+    names = [("dist/html/index.html", "Yo'riqnomani ochish")]
+    code = settings.SHOW_CODE_FEATURES
     # documents are named for whom they are: «Menejer uchun Kun.uz sayti yo'riqnomasi.pdf»
-    for suffix, label in ((".pdf", "PDF"), (".docx", "DOCX"), (".pptx", "PowerPoint (PPTX)")):
+    for suffix in (".pdf", ".docx", ".pptx"):
         found = sorted((base / "dist").glob(f"*{suffix}"))
-        names += [(f"dist/{p.name}", f"{label}: {p.name}") for p in found]
+        names += [(f"dist/{p.name}", p.stem) for p in found]
     names += [
         ("dist/coverage_report.html", "Qamrov hisoboti"),
         ("dist/changelog.md", "O'zgarishlar ro'yxati (oldingi natijaga nisbatan)"),
         ("dist/tour/tour.js", "Interaktiv tur: tour.js (Driver.js)"),
         ("dist/tour/tours.json", "Interaktiv tur: tours.json"),
         ("dist/tour/README.md", "Interaktiv tur: qo'llanma"),
-        ("blueprint.json", "blueprint.json"),
-        ("bundle.zip", "bundle.zip"),
-        ("scan_report.md", "Skan hisoboti"),
-        ("manual.json", "manual.json"),
     ]
+    if code or run.output != "full":
+        names += [
+            ("blueprint.json", "blueprint.json"),
+            ("bundle.zip", "bundle.zip"),
+            ("scan_report.md", "Skan hisoboti"),
+            ("manual.json", "manual.json"),
+        ]
     gifs = sorted((base / "dist" / "gif").glob("*.gif"))
     names += [(f"dist/gif/{g.name}", f"GIF: {g.stem}") for g in gifs]
     out = []
@@ -946,6 +1030,7 @@ def run_files(run: Run) -> list[dict[str, Any]]:
                 {
                     "rel": rel,
                     "label": label,
+                    "kind": file_kind(rel),
                     "size": path.stat().st_size,
                     "sha256": hashlib.sha256(path.read_bytes()).hexdigest()
                     if rel in {"blueprint.json", "bundle.zip"}

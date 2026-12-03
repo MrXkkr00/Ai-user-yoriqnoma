@@ -99,6 +99,10 @@ MEDIA_ROOT = VAR_DIR / "runs"
 # «Internetdan uzish» (TZ FR-L14); only the tests switch it off.
 NET_GUARD = True
 
+# Modes 3 and 4 (code), the blueprint pages and the server files are kept, but not shown
+# (the person asked for it). YORIQNOMA_CODE=1 brings them back.
+SHOW_CODE_FEATURES = os.environ.get("YORIQNOMA_CODE") == "1"
+
 X_FRAME_OPTIONS = "DENY"
 
 # Background tasks: SQLite-backed Huey with thread workers (works on Windows).

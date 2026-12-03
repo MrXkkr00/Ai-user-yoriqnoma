@@ -24,9 +24,12 @@ class Command(BaseCommand):
         run = Run.objects.filter(pk=options["run"]).select_related("project").first()
         if run is None:
             raise CommandError("Bunday ish yo'q")
-        if not run.project.uses_admin:
-            raise CommandError("Bu loyihada admin login yo'q: tozalash kerak emas")
-        result = retry_cleanup(run.pk).stats.get("cleanup", {})
+        if not run.project.discovers_site and not run.project.uses_admin:
+            raise CommandError("Bu loyihada tozalash kerak emas")
+        stats = retry_cleanup(run.pk).stats
+        result = stats.get("cleanup", {})
+        for item in stats.get("made", {}).get("left", []):
+            self.stdout.write(self.style.WARNING(f"Qoldi: {item}"))
         self.stdout.write(
             f"O'chirildi: {result.get('users_removed', 0)} ta foydalanuvchi, "
             f"{result.get('objects_removed', 0)} ta obyekt"

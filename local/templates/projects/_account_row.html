@@ -1,0 +1,8 @@
+<div class="account-row">
+  <input name="account_role" value="{{ row.label }}" maxlength="60" placeholder="Rol nomi (masalan, Menejer)" aria-label="Rol nomi">
+  <input name="account_login" value="{{ row.login }}" maxlength="200" placeholder="Login" aria-label="Login" autocomplete="off">
+  <input name="account_password" type="password" maxlength="200" placeholder="{% if row.pk %}Parol (bo'sh qolsa, eskisi){% else %}Parol{% endif %}" aria-label="Parol" autocomplete="new-password">
+  <button class="secondary remove" type="button" data-remove-row aria-label="Rolni olib tashlash">✕</button>
+  <input type="hidden" name="account_id" value="{{ row.pk }}">
+  {% for e in row.errors %}<div class="error">{{ e }}</div>{% endfor %}
+</div>

@@ -1,39 +1,68 @@
 {% extends "base.html" %}
 {% block title %}{% if project %}{{ project.name }}{% else %}Yangi loyiha{% endif %}{% endblock %}
 {% block content %}
-<h1>{% if project %}Loyihani tahrirlash{% else %}Yangi loyiha{% endif %}</h1>
-<form method="post" class="card form project-form">
+<div>
+  <a class="back" href="{% if project %}{% url 'project-detail' project.pk %}{% else %}{% url 'home' %}{% endif %}">← {% if project %}{{ project.name }}{% else %}Loyihalar{% endif %}</a>
+  <h1>{% if project %}Loyihani tahrirlash{% else %}Yangi loyiha{% endif %}</h1>
+</div>
+<form method="post" class="project-form sections" autocomplete="off">
   {% csrf_token %}
-  <div class="field">
-    <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>{{ form.name }}
-    {% for e in form.name.errors %}<div class="error">{{ e }}</div>{% endfor %}
-  </div>
-  <div class="field">
-    <label>{{ form.mode.label }}</label>
-    <div class="mode-cards">
-      {% for choice in form.mode %}
-      <label class="option mode-card">{{ choice.tag }} <b>{{ forloop.counter }}-rejim: {{ choice.choice_label }}</b><br>
-        <span class="small muted">
-          {% if choice.data.value == "code" %}Loyiha kodi kompyuteringizda. Xodim rollari (menejer, kuryer) uchun test akkauntlarni o'zingiz berasiz.
-          {% elif choice.data.value == "code_admin" %}Kod + admin login: vosita admin panelida rol uchun test foydalanuvchilarni o'zi yaratadi va ish tugagach ularni va ular yaratgan narsalarni o'chiradi.
-          {% elif choice.data.value == "admin" %}Kod yo'q: rollar admin panelidan o'qiladi; sahifa va vazifalar saytning o'zidan o'rganiladi: vosita saytga kirib, barcha havolalarni ko'rib chiqadi va yo'riqnoma uchun keraklilarini oladi. Test foydalanuvchilar ish oxirida o'chiriladi.
-          {% else %}Admin kerak emas: bitta rolning (masalan, menejerning) login va parolini berasiz. Vosita saytga shu odam sifatida kirib, unga ochiq havolalarning hammasini ko'rib chiqadi va shu rol uchun yo'riqnoma yozadi. Formalar yuborilmaydi: saytda hech narsa o'zgarmaydi.{% endif %}
-        </span></label>
+  {% for e in form.non_field_errors %}<div class="note bad">{{ e }}</div>{% endfor %}
+
+  <section class="card">
+    <h2>Sayt</h2>
+    <div class="two">
+      {% include "projects/_field.html" with field=form.name %}
+      {% include "projects/_field.html" with field=form.base_url %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Saytga qanday kiriladi?</h2>
+    <div class="choices">
+      {% for key, label in modes %}
+      <label class="choice"><input type="radio" name="mode" value="{{ key }}" {% if mode == key %}checked{% endif %} required>
+        <span><b>{{ label }}</b><span class="hint">{% if key == "admin" %}Rollar admin panelidan olinadi. Test foydalanuvchilar yaratiladi va ish oxirida o'chiriladi.{% elif key == "account" %}Har bir rolning login va parolini o'zingiz yozasiz.{% elif key == "code" %}Loyiha kodi shu kompyuterda.{% else %}Kod va admin login.{% endif %}</span></span></label>
       {% endfor %}
     </div>
     {% for e in form.mode.errors %}<div class="error">{{ e }}</div>{% endfor %}
-  </div>
-  {% for field in form %}{% if field.name != "name" and field.name != "mode" %}
-    <div class="field field-{{ field.name }}">
-      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-      {{ field }}
-      {% if field.help_text %}<div class="muted small">{{ field.help_text }}</div>{% endif %}
-      {% for e in field.errors %}<div class="error">{{ e }}</div>{% endfor %}
+
+    {% if code_modes %}<div class="for-code">{% include "projects/_field.html" with field=form.source_dir %}</div>{% endif %}
+
+    <div class="for-admin">
+      <div class="two">
+        {% include "projects/_field.html" with field=form.admin_login %}
+        {% include "projects/_field.html" with field=form.admin_password %}
+      </div>
     </div>
-  {% endif %}{% endfor %}
-  {% for e in form.non_field_errors %}<div class="error">{{ e }}</div>{% endfor %}
-  <div class="warn small field-admin_login">Admin login faqat test foydalanuvchilarni yaratish va o'chirish uchun ishlatiladi: admin sahifalari rasmga olinmaydi va yo'riqnomaga kirmaydi, sozlamalar va boshqa odamlarning yozuvlari o'zgartirilmaydi. Test foydalanuvchilar haqiqiy saytda yaratiladi va ish oxirida o'chiriladi.</div>
-  <div class="warn small">Vosita o'chirish, bekor qilish va to'lov kabi amallarni faqat tasdiqlash oynasigacha bajaradi. 2-rejimda (bitta login) formalar to'ldiriladi va rasmga olinadi, lekin yuborilmaydi. Boshqa rejimlarda formalar test akkauntlar nomidan yuboriladi.</div>
-  <button type="submit">Saqlash</button>
+
+    <div class="for-account">
+      <div id="account-rows" class="stack">
+        {% for row in form.account_rows %}{% include "projects/_account_row.html" %}{% endfor %}
+      </div>
+      <div><button class="secondary" type="button" data-add-row>Yana rol qo'shish</button></div>
+      <p class="hint">Har bir rol uchun alohida yo'riqnoma, ketma-ket tayyorlanadi. Parollar shifrlab saqlanadi.</p>
+    </div>
+  </section>
+  <template id="account-row">{% include "projects/_account_row.html" with row=empty_row %}</template>
+
+  <section class="card">
+    <h2>Qo'shimcha</h2>
+    <label class="check">{{ form.make_records }}<span><b>{{ form.make_records.label }}</b><span class="hint">{{ form.make_records.help_text }}</span></span></label>
+    <details {% if form.extra_urls.errors or form.sso_hosts.errors or form.admin_path.errors %}open{% endif %}>
+      <summary>Boshqa sozlamalar</summary>
+      <div class="stack">
+        {% include "projects/_field.html" with field=form.extra_urls %}
+        {% include "projects/_field.html" with field=form.sso_hosts %}
+        <div class="for-admin">{% include "projects/_field.html" with field=form.admin_path %}</div>
+      </div>
+    </details>
+    {{ form.language.as_hidden }}
+  </section>
+
+  <div class="actions">
+    <button type="submit">Saqlash</button>
+    <a class="button secondary" href="{% if project %}{% url 'project-detail' project.pk %}{% else %}{% url 'home' %}{% endif %}">Bekor qilish</a>
+  </div>
 </form>
 {% endblock %}
