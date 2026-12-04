@@ -69,6 +69,20 @@ def stop_dead_work() -> None:
         check_state="failed",
         check_error="Tekshiruv paytida dastur yopilgan. «Tekshirish»ni qayta bosing.",
     )
+    # the lock of the job that was working stays in huey.sqlite3: without this, the jobs
+    # still in the queue would wait for it for ever
+    from huey.contrib.djhuey import HUEY
+
+    HUEY.flush_locks()
+
+
+def start_queued() -> None:
+    """Jobs that were waiting in the queue when the program was closed start again."""
+    from runs.models import Run
+    from runs.tasks import execute_run_task
+
+    if Run.objects.filter(status="queued").exists():
+        execute_run_task(0)
 
 
 def serve(port: int) -> None:
@@ -124,6 +138,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"{mark}{check.name}: {check.message}" + (f" — {check.fix}" if check.fix else ""))
 
     worker = None if args.no_worker else start_worker()
+    if worker is not None:
+        start_queued()
     url = f"http://{HOST}:{port}/"
     if not args.no_browser:
         timer = threading.Timer(1.5, webbrowser.open, args=(url,))

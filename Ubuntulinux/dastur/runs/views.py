@@ -91,14 +91,37 @@ def _status_ctx(run: Run) -> dict[str, object]:
     ahead = 0
     if run.status == "queued":
         ahead = Run.objects.filter(status__in=["queued", "running"], pk__lt=run.pk).count()
+        if not ahead and not Run.objects.filter(status__in=["running", "waiting_input"]).exists():
+            _wake_queue(run)  # nothing works before it: make sure a worker takes it
+    last = run.events.order_by("-pk").first()
     return {
         "ahead": ahead,
+        "last_event": last.message if last else "",
         **_chat_ctx(run),
         "events": list(run.events.order_by("-pk")[:60])[::-1],
         "pending": pending,
         "files": run_files(run) if run.finished else [],
         "stages": Run.STAGES[:3] if run.output == "full" else Run.STAGES[:1] + Run.STAGES[3:],
     }
+
+
+def _wake_queue(run: Run) -> None:
+    """Start the queue again if the job has waited long with nothing working before it."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from huey.contrib.djhuey import HUEY
+
+    from runs.models import RunMessage
+    from runs.tasks import execute_run_task
+
+    waited = timezone.now() - run.created_at
+    if waited < timedelta(seconds=20):
+        return
+    chatting = RunMessage.objects.filter(author="user", state="running").exists()
+    if waited > timedelta(seconds=60) and not chatting:
+        HUEY.flush_locks()  # a lock left by a worker that died: nobody is working now
+    execute_run_task(run.pk)
 
 
 def _chat_ctx(run: Run) -> dict[str, object]:

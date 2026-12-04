@@ -9,7 +9,7 @@
     {% if not run.finished %}
       <div class="progress"><div style="width: {{ run.percent }}%"></div></div>
       <div class="card-head">
-        <p>{% if ahead %}Navbatda. Oldinda {{ ahead }} ta ish bor.{% else %}{{ run.progress_done }} / {{ run.progress_total }}{% endif %}</p>
+        <p>{% if ahead %}Navbatda. Oldinda {{ ahead }} ta ish bor.{% elif run.status == "queued" %}Ish boshlanmoqda…{% elif run.status == "running" and not run.progress_total %}Ishlayapti: {{ last_event|default:"tayyorlanmoqda" }}{% else %}{{ run.progress_done }} / {{ run.progress_total }}{% endif %}</p>
         <form method="post" action="{% url 'run-cancel' run.pk %}">{% csrf_token %}<button class="danger" type="submit">Bekor qilish</button></form>
       </div>
     {% endif %}
