@@ -70,6 +70,7 @@ class DjangoAdminAdapter:
     async def login(self, page: Page, creds: AdminCredentials) -> None:
         await page.goto(self.url(self.admin + "login/?next=" + self.admin))
         if await page.locator("#user-tools").count():
+            await self._find_models(page)
             return
         await page.fill("#id_username", creds.login)
         await page.fill("#id_password", creds.password.get_secret_value())

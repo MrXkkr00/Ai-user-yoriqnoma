@@ -240,7 +240,7 @@ def role_options(project: Project, bp: Blueprint) -> list[RoleOption]:
 
 ADMIN_HINT = (
     "Nima qilish mumkin: (1) admin login va parolni tekshiring; (2) «Admin panel manzili» "
-    "maydoniga foydalanuvchilar ro'yxati manzilini yozing (masalan, /admin/users); (3) sayt "
+    "maydoniga foydalanuvchilar ro'yxati manzilini yozing (masalan, #/admin); (3) sayt "
     "kirish uchun boshqa domenga o'tsa, «Kirish (SSO) domeni» maydonini to'ldiring; (4) bu "
     "hisob foydalanuvchi yarata oladigan panelga kira olmasligi mumkin (masalan, faqat kirish "
     "serverining profil sahifasi bor): shunda saytning haqiqiy admin panelini ko'rsating."

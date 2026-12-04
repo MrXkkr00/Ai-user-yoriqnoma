@@ -25,7 +25,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Request, Response, Route
@@ -44,6 +44,38 @@ CREATE_WORDS = {"add", "new", "create", "yangi", "qoshish", "register"}
 # bulk actions of a list page (Django "delete selected", "action=...")
 BULK = re.compile(r"(^|&)(_selected_action|action|index|select_across)=", re.I)
 LOGIN_WORDS = ("login", "signin", "sign-in", "auth", "kirish", "session", "token")
+
+
+# a request with the test user's login is still not let through to these
+NOT_CREATE = re.compile(
+    r"role|permission|setting|config|password|parol|reset|delete|remove|group|huquq|sozlama", re.I
+)
+DELETE_PATH = re.compile(r"delete|remove|destroy|o'?chir", re.I)
+LOGIN_MODEL = "login"  # a user the site names by login, not by an id
+
+
+def body_values(body: str) -> set[str]:
+    """The whole values of a JSON or form body (a part of a value does not count)."""
+    out: set[str] = set()
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+        elif node is not None:
+            out.add(str(node))
+
+    try:
+        walk(json.loads(body))
+    except ValueError:
+        if "form-data;" in body:
+            out.update(re.findall(r"\r?\n\r?\n(.*?)\r?\n--", body))
+        else:
+            out.update(v for _, v in parse_qsl(body))
+    return out
 
 
 def singular(word: str) -> str:
@@ -85,6 +117,9 @@ class ProvisionGuard:
     log: list[str] = field(default_factory=list)
     created: list[tuple[str, str]] = field(default_factory=list)  # (model, id), in order
     on_block: Callable[[str], None] | None = None
+    creating: str = ""  # login of the test user whose form is being sent right now
+    deleting: str = ""  # login of the test user that is being deleted right now
+    hold: bool = False  # a button is only being looked at: nothing is written
     trusted_hosts: tuple[str, ...] = ()  # named sign-in domains (SSO), see safety/sso.py
 
     def allow(self, model: str, object_id: str) -> None:
@@ -108,6 +143,14 @@ class ProvisionGuard:
             return False, "admin sessiyasi: chiqish taqiqlangan"
         if method in {"GET", "HEAD", "OPTIONS"}:
             return True, "o'qish"
+        if self.hold:
+            return False, "admin sessiyasi: tugma faqat ko'rib chiqilmoqda"
+        if self.deleting and (LOGIN_MODEL, self.deleting) in self.allowed_objects:
+            segments = [unquote(p) for p in path.split("/")]
+            values = body_values(body)
+            ours = values == {self.deleting} or (self.deleting in segments and not values)
+            if ours and (method == "DELETE" or DELETE_PATH.search(path)):
+                return True, "vosita yaratgan foydalanuvchini o'chirish"
         key = object_key(path)
         if key is not None:
             if key in self.allowed_objects:
@@ -116,6 +159,14 @@ class ProvisionGuard:
         if method == "POST" and create_target(path):
             if BULK.search(body):
                 return False, "admin sessiyasi: ro'yxatdagi ommaviy amal taqiqlangan"
+            return True, "test foydalanuvchi yaratish"
+        if (
+            method == "POST"
+            and self.creating
+            and self.creating in body_values(body)
+            and not NOT_CREATE.search(path)
+            and not BULK.search(body)
+        ):
             return True, "test foydalanuvchi yaratish"
         if not self.signed_in and method == "POST" and any(w in low for w in LOGIN_WORDS):
             return True, "admin paneliga kirish"
@@ -127,7 +178,7 @@ class ProvisionGuard:
             allowed, rule = False, f"ssrf: {blocked}"
         else:
             try:
-                body = (request.post_data or "") if request.method.upper() == "POST" else ""
+                body = request.post_data or ""
             except Exception:  # noqa: BLE001 - binary body: no form fields to look at
                 body = ""
             allowed, rule = self.decide(request.method, request.url, request.resource_type, body)
@@ -148,6 +199,15 @@ class ProvisionGuard:
             return
         target = create_target(urlsplit(request.url).path)
         if target is None:
+            try:
+                sent = body_values(request.post_data or "")
+            except Exception:  # noqa: BLE001 - binary body
+                return
+            if self.creating and self.creating in sent and response.ok:
+                named = (LOGIN_MODEL, self.creating)
+                if named not in self.created:
+                    self.allowed_objects.add(named)
+                    self.created.append(named)
             return
         location = response.headers.get("location", "")
         key = object_key(urlsplit(location).path) if location else None

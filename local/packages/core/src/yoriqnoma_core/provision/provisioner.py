@@ -16,7 +16,7 @@ import contextlib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 from playwright.async_api import Browser, BrowserContext, Page, Playwright, async_playwright
 from playwright.async_api import Error as PlaywrightError
@@ -39,7 +39,7 @@ from yoriqnoma_core.provision.base import (
 from yoriqnoma_core.provision.django_admin import DjangoAdminAdapter
 from yoriqnoma_core.provision.form_admin import FormAdminAdapter
 from yoriqnoma_core.provision.guard import ProvisionGuard
-from yoriqnoma_core.safety.url_guard import HostGuard, check_url, internet_allowed
+from yoriqnoma_core.safety.url_guard import HostGuard, check_url, internet_allowed, route_of
 from yoriqnoma_core.text_uz import normalize_uz
 from yoriqnoma_core.writer.providers.base import LLMProvider
 
@@ -63,7 +63,8 @@ def admin_paths(creds: AdminCredentials) -> list[str]:
     """The panel the owner named, or (empty field) the usual places and the site itself."""
     raw = creds.admin_url.strip()
     if raw:
-        return [urlsplit(raw).path or "/"]
+        # «https://site.uz/#/admin»: the panel of a single-page site is in the fragment
+        return list(dict.fromkeys([route_of(urljoin("http://x/", raw)), *ADMIN_PATHS]))
     return list(ADMIN_PATHS)
 
 
@@ -121,9 +122,10 @@ class Provisioner:
         paths = admin_paths(self.creds)
         # Django admin: the named path, or its default /admin/; then plain panels on every
         # candidate path (the last one, "/", follows the site's own links after signing in)
-        django_path = paths[0] if self.creds.admin_url.strip() else "/admin/"
+        named = self.creds.admin_url.strip() and "#" not in paths[0] and paths[0] != "/"
+        django_path = paths[0] if named else "/admin/"
         candidates: list[Any] = [DjangoAdminAdapter(self.opts.base_url, django_path)]
-        candidates += [FormAdminAdapter(self.opts.base_url, p, self.guard) for p in paths]
+        candidates.append(FormAdminAdapter(self.opts.base_url, paths, self.guard))
         if self.agent is not None:
             candidates.append(
                 AgentAdminAdapter(
@@ -152,6 +154,12 @@ class Provisioner:
                 if not await adapter.detect(self.page):
                     continue
                 await adapter.login(self.page, self.creds)
+                self.guard.signed_in = True
+                # a panel without a role to give is not the one we look for: try the next way
+                roles = await adapter.roles(self.page)
+                if not any(r.kind == "role" for r in roles):
+                    why = "; ".join(dict.fromkeys(f"{r.label}: {r.reason}" for r in roles))
+                    raise ProvisionError(f"yo'riqnoma yoziladigan rol topilmadi ({why})")
             except ProvisionError as exc:
                 self.guard.signed_in = False
                 reasons.append(f"{adapter.name}: {exc}")
@@ -163,6 +171,10 @@ class Provisioner:
                 continue
             self.guard.signed_in = True
             self.adapter = adapter
+            unique_roles: dict[str, RoleCandidate] = {}
+            for role in roles:
+                unique_roles.setdefault(role.id, role)
+            self._roles = list(unique_roles.values())
             self.log("info", f"admin paneli: {adapter.name}")
             return
         unique = list(dict.fromkeys(reasons))  # the same reason for several paths: say it once
