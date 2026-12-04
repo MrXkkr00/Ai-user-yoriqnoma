@@ -72,8 +72,10 @@ ROW_BUTTON_JS = r"""
 
 
 LOGOUT_TEXT = re.compile(r"(log-?out|sign-?out|chiqish|выход|выйти)", re.I)
+# «+ Qo'shish», «Talaba qo'shish», «Yangi talaba»; «yangi» or «new» only at the start, so
+# «Bildirishnomalar: 4 ta yangi» (a count of news) is no such button
 OPEN_TEXT = re.compile(
-    r"(^|\W)(qo'sh\w*|yarat\w*|yangi|add|create|new|добав\w*|созда\w*)(\W|$)|^[+＋]"
+    r"(^|\W)(qo'sh\w*|yarat\w*|add|create|добав\w*|созда\w*)(\W|$)|^[+＋]|^(yangi|new)(?!\w)"
 )
 ROLE_NOISE = re.compile(
     r"(?<![\w'])(qo'sh\w*|yarat\w*|yangi|saqla\w*|add|create|new|save|submit|yubor\w*|"
@@ -149,6 +151,12 @@ class CreateForm:
     role: str = ""  # «Talaba qo'shish» makes a Talaba: the form has no role to choose
 
 
+def signature(raw: dict[str, Any]) -> tuple[Any, ...]:
+    """What a form is, whatever its place among the page's forms."""
+    names = tuple(str(f.get("name", "")) for f in raw.get("fields", []))
+    return names, str(raw.get("submit", ""))
+
+
 def role_fields(raw: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         f
@@ -162,7 +170,7 @@ def implied_role(*texts: str) -> str:
     for text in texts:
         name = ROLE_NOISE.sub(" ", normalize_uz(text))
         name = re.sub(r"\s+", " ", name).strip(" .:-—«»")
-        if 3 <= len(name) <= 40:
+        if 3 <= len(name) <= 40 and not re.search(r"\d", name):
             return name[:1].upper() + name[1:]
     return ""
 
@@ -338,7 +346,7 @@ class FormAdminAdapter:
             if self._is_create_form(raw):
                 self._keep(CreateForm(url, raw["index"], raw), str(raw.get("submit", "")))
         openers: list[dict[str, Any]] = await page.evaluate(OPENERS)
-        wanted = [o for o in openers if OPEN_TEXT.search(normalize_uz(o["name"]))][:6]
+        wanted = [o for o in openers if OPEN_TEXT.search(normalize_uz(o["name"].strip()))][:6]
         if not wanted:
             return
         self.guard.hold = True  # the button is only looked at: it must not write anything
@@ -347,13 +355,13 @@ class FormAdminAdapter:
                 if not await self._reopen(page, url):
                     return
                 try:
+                    there = {signature(raw) for raw in await self._forms(page)}
                     await page.locator(opener["css"]).first.click(timeout=4000)
                     forms = await self._forms(page)
                 except PlaywrightError:
                     continue
-                known = [f.raw["index"] for f in self.forms if f.url == url and not f.opener]
-                for raw in forms:
-                    if self._is_create_form(raw) and raw["index"] not in known:
+                for raw in forms:  # only a form the click has brought: the rest was there
+                    if self._is_create_form(raw) and signature(raw) not in there:
                         form = CreateForm(url, raw["index"], raw, opener["css"])
                         self._keep(form, opener["name"])
                         break

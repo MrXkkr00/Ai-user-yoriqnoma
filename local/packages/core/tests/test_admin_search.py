@@ -49,7 +49,9 @@ async function draw() {
         `<tr><td>${u}</td><td><button>Login / parol</button></td></tr>`).join('')}</table>
       <form id="t"><input name="fullName" placeholder="Ism"><input name="username">
       <input name="password"><button>+ O'qituvchi qo'shish</button></form></section>
+      <button id="bell" aria-label="Bildirishnomalar: 4 ta yangi">!</button>
       <div id="box"></div>`;
+    $('#bell').onclick = () => { $('#box').innerHTML = '<p>Xabarlar yo&#39;q</p>'; };
     $('#add').onclick = () => {
       $('#box').innerHTML = `<h2>Talaba</h2><form id="n"><label>Ism<input name="fullName"></label>
         <label>Login<input name="username" required></label><label>Parol<input name="password">
@@ -196,6 +198,20 @@ def test_addresses_and_names() -> None:
     assert implied_role("＋ O‘qituvchi qo‘shish") == "O'qituvchi"
     assert implied_role("Qo'shish", "Talaba qo'shish") == "Talaba"
     assert implied_role("Yangi foydalanuvchi") == ""
+    assert implied_role("Bildirishnomalar: 4 ta yangi") == ""  # a count, not a role
+
+
+def test_which_buttons_open_a_new_user_form() -> None:
+    from yoriqnoma_core.provision.form_admin import OPEN_TEXT
+    from yoriqnoma_core.text_uz import normalize_uz
+
+    def opens(name: str) -> bool:
+        return bool(OPEN_TEXT.search(normalize_uz(name)))
+
+    for name in ("+ Talaba qo'shish", "＋ O‘qituvchi qo‘shish", "Yangi talaba", "Add user"):
+        assert opens(name), name
+    for name in ("Bildirishnomalar: 4 ta yangi", "Yangiliklar", "Renew", "Fanlar"):
+        assert not opens(name), name
 
 
 def test_only_the_test_user_may_be_sent_and_deleted() -> None:
