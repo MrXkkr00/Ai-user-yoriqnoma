@@ -310,6 +310,9 @@ tr.excluded td { color: var(--muted); }
 .stages li.current { color: var(--fg); font-weight: 600; }
 .stages li.current::before { border-color: var(--accent); background: var(--accent); }
 .stages li.done::before { border-color: var(--ok); background: var(--ok); }
+.stages li.done { color: var(--fg); }
+.stages li.stopped { color: var(--bad); font-weight: 600; }
+.stages li.stopped::before { border-color: var(--bad); background: var(--bad); }
 .stats { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--muted); }
 .stats b { color: var(--fg); font-weight: 600; }
 .log { max-height: 320px; overflow: auto; display: grid; gap: 4px; }

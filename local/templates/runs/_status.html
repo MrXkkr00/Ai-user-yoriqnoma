@@ -2,7 +2,7 @@
   <section class="card">
     <div class="card-head">
       <ol class="stages">
-        {% for key, label in stages %}<li class="{% if run.status == "done" %}done{% elif run.stage == key %}current{% endif %}">{{ label }}</li>{% endfor %}
+        {% for state, label in stages %}<li class="{{ state }}">{{ label }}</li>{% endfor %}
       </ol>
       <span class="badge s-{{ run.status }}">{{ run.get_status_display }}</span>
     </div>

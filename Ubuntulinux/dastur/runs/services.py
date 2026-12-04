@@ -720,7 +720,7 @@ def execute_run(run_id: int) -> Run:
             "blocked_requests": len(capture.firewall_log),
         }
         if run.output == "bundle":
-            Run.objects.filter(pk=run.pk).update(stage="package")
+            Run.objects.filter(pk=run.pk).update(stage="package", progress_done=0, progress_total=0)
             make_bundle(run_dir)
         elif provider is not None:
             manual = asyncio.run(
@@ -735,7 +735,7 @@ def execute_run(run_id: int) -> Run:
             )
             stats["coverage"] = manual.coverage.percent.get("total", 0)
             stats["needs_review"] = sum(a.needs_review for s in manual.sections for a in s.articles)
-            Run.objects.filter(pk=run.pk).update(stage="render")
+            Run.objects.filter(pk=run.pk).update(stage="render", progress_done=0, progress_total=0)
             run_render(run_dir, set(run.formats))
         run.refresh_from_db()
         run.stats = {**(run.stats or {}), **stats}

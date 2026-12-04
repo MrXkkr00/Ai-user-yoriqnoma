@@ -73,7 +73,9 @@ def stop_dead_work() -> None:
     # still in the queue would wait for it for ever
     from huey.contrib.djhuey import HUEY
 
-    HUEY.flush_locks()
+    from runs.tasks import BUSY
+
+    HUEY.flush_locks(BUSY)  # by name: a fresh process knows no lock yet
 
 
 def start_queued() -> None:

@@ -101,8 +101,25 @@ def _status_ctx(run: Run) -> dict[str, object]:
         "events": list(run.events.order_by("-pk")[:60])[::-1],
         "pending": pending,
         "files": run_files(run) if run.finished else [],
-        "stages": Run.STAGES[:3] if run.output == "full" else Run.STAGES[:1] + Run.STAGES[3:],
+        "stages": _stages(run),
     }
+
+
+def _stages(run: Run) -> list[tuple[str, str]]:
+    """The stages of this kind of run, each with its state: done, current or nothing."""
+    stages = Run.STAGES[:3] if run.output == "full" else Run.STAGES[:1] + Run.STAGES[3:]
+    keys = [key for key, _ in stages]
+    at = keys.index(run.stage) if run.stage in keys else -1
+    out = []
+    for i, (_, label) in enumerate(stages):
+        if run.status == "done" or i < at:
+            state = "done"
+        elif i == at:
+            state = "current" if not run.finished else "stopped"
+        else:
+            state = ""
+        out.append((state, label))
+    return out
 
 
 def _wake_queue(run: Run) -> None:
@@ -113,14 +130,14 @@ def _wake_queue(run: Run) -> None:
     from huey.contrib.djhuey import HUEY
 
     from runs.models import RunMessage
-    from runs.tasks import execute_run_task
+    from runs.tasks import BUSY, execute_run_task
 
     waited = timezone.now() - run.created_at
     if waited < timedelta(seconds=20):
         return
     chatting = RunMessage.objects.filter(author="user", state="running").exists()
     if waited > timedelta(seconds=60) and not chatting:
-        HUEY.flush_locks()  # a lock left by a worker that died: nobody is working now
+        HUEY.flush_locks(BUSY)  # a lock left by a worker that died: nobody is working now
     execute_run_task(run.pk)
 
 
