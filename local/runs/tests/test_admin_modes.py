@@ -112,19 +112,16 @@ def test_admin_modes_run_and_leave_nothing(
     assert project.check_state == "done"
     assert cards["manager"].selectable and cards["manager"].admin_made
     assert "admin" not in cards or not cards["admin"].selectable
-    if mode == "admin":  # «Tekshirish» studied the site with each role and cleaned up
+    if mode == "admin":  # «Tekshirish» only read the roles: no user made, nothing studied
         checked = project.current_blueprint()
-        assert checked is not None and checked.stats["discovered_at_check"]
-        assert checked.stats["pages"] > 0 and checked.stats["flows"] > 0
-        pages = {p.path: p.roles for p in _bp(project).pages}
-        assert "manager" in pages.get("/staff/orders", [])
-        assert "courier" in pages.get("/courier", [])
+        assert checked is not None and not checked.stats.get("discovered_at_check")
+        assert not _bp(project).pages and not _bp(project).flows
         assert {(u["email"], u["role"]) for u in site_users(url)} == before
 
     run = start_run(project, "bundle", "manager")  # Huey immediate in tests
     run.refresh_from_db()
-    if mode == "admin":
-        assert run.events.filter(message__contains="«Tekshirish»da o'rganilgan").exists()
+    if mode == "admin":  # the job studies the site itself, with its own test user
+        assert not run.events.filter(message__contains="«Tekshirish»da o'rganilgan").exists()
 
     assert run.status == "done", run.error
     assert run.stats["cleanup"]["clean"], run.stats["cleanup"]

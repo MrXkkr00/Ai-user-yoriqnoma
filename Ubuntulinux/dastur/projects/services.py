@@ -302,7 +302,8 @@ def account_blueprint(project: Project) -> BlueprintVersion:
 def check_project(project: Project) -> BlueprintVersion | None:
     """«Tekshirish»: scan the code (modes 3, 4) and sign in to the admin (modes 1, 4).
 
-    Mode 1 gets a first blueprint with the admin's roles only; the role is chosen next.
+    Mode 1 only reads the roles of the admin panel: no test user is made and the site is not
+    studied yet. The person chooses roles, and each job then studies the site with its role.
     Runs in a Huey worker (a browser is opened for the admin), never in a view.
     """
     from projects.admin_access import check_admin, roles_blueprint, store_admin_roles
@@ -327,9 +328,6 @@ def check_project(project: Project) -> BlueprintVersion | None:
                     "admin",
                     stats={"admin_roles": {r.id: r.id for r in roles if r.kind == "role"}},
                 )
-                from runs.services import discover_roles_at_check
-
-                version = discover_roles_at_check(project, version)
     except Exception as exc:  # noqa: BLE001 - shown on the project page, never silent
         Project.objects.filter(pk=project.pk).update(
             check_state="failed", check_error=check_error_message(exc)

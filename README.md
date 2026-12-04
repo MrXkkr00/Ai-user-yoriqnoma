@@ -116,7 +116,7 @@ yashirilgan. Qaytarish: dasturni `YORIQNOMA_CODE=1` bilan ishga tushiring.
 ### Ish tartibi
 
 1. **«Yangi loyiha»**: rejimni tanlang va maydonlarni to'ldiring.
-2. **«Tekshirish»**: sayt o'rganiladi, rollar chiqadi.
+2. **«Tekshirish»**: rollar topiladi (2-rejimda sayt ham o'rganiladi).
 3. **«Yo'riqnoma tayyorlash»**: rollarni belgilang.
 4. Natija sahifasidan HTML, PDF, DOCX va PPTX fayllarni olasiz.
 5. **Chat**: natija sahifasida nimani o'zgartirish kerakligini yozsangiz, fayllar yangilanadi. Faqat

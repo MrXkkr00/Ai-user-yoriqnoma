@@ -1,11 +1,11 @@
 <div id="check" {% if project.check_state == "running" %}hx-get="{% url 'project-check' project.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   {% if project.check_state == "running" %}
-    <div class="note warn"><b>Tekshirilmoqda.</b> {% if project.mode == "account" %}Berilgan loginlar bilan kirib, sahifa va vazifalar o'rganilmoqda.{% elif project.has_code %}Loyiha o'qilmoqda.{% else %}Admin paneliga kirib rollar o'qilmoqda, so'ng sayt o'rganiladi.{% endif %} Bir necha daqiqa olishi mumkin.{% if project.check_error %}<div class="hint">{{ project.check_error }}</div>{% endif %}</div>
+    <div class="note warn"><b>Tekshirilmoqda.</b> {% if project.mode == "account" %}Berilgan loginlar bilan kirib, sahifa va vazifalar o'rganilmoqda.{% elif project.has_code %}Loyiha o'qilmoqda.{% else %}Admin paneliga kirib rollar o'qilmoqda.{% endif %} Bir necha daqiqa olishi mumkin.{% if project.check_error %}<div class="hint">{{ project.check_error }}</div>{% endif %}</div>
   {% elif project.check_state == "failed" %}
     <div class="note bad"><b>Tekshirib bo'lmadi.</b><br>{{ project.check_error|linebreaksbr }}</div>
   {% elif project.check_state == "done" %}
     {% with s=project.current_blueprint.stats %}
-    <div class="note ok">{% if project.discovers_site %}Sayt o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi.{% else %}Tekshirildi.{% endif %}</div>
+    <div class="note ok">{% if project.mode == "admin" %}Admin paneliga kirildi va rollar topildi. Endi pastda rollarni tanlab, «Yo'riqnoma tayyorlash»ni bosing: sayt shundan keyin o'rganiladi.{% elif project.discovers_site %}Sayt o'rganildi: {{ s.pages|default:0 }} ta sahifa, {{ s.flows|default:0 }} ta vazifa topildi.{% else %}Tekshirildi.{% endif %}</div>
     {% if s.check_notes %}<div class="note warn">{% for n in s.check_notes %}{{ n }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
     {% endwith %}
   {% else %}
