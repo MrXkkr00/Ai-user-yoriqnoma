@@ -42,6 +42,12 @@ USERISH = re.compile(
 )
 CREATE_WORDS = {"add", "new", "create", "yangi", "qoshish", "register"}
 # bulk actions of a list page (Django "delete selected", "action=...")
+# the site's own visit counters (Cloudflare RUM, analytics beacons): stopped without a word,
+# they write nothing of the site and are no sign that something went wrong
+TELEMETRY = re.compile(
+    r"^/cdn-cgi/(rum|beacon|zaraz|challenge-platform)|/(beacon|collect|analytics|telemetry|rum)/?$",
+    re.I,
+)
 BULK = re.compile(r"(^|&)(_selected_action|action|index|select_across)=", re.I)
 LOGIN_WORDS = ("login", "signin", "sign-in", "auth", "kirish", "session", "token")
 
@@ -183,6 +189,16 @@ class ProvisionGuard:
                 body = ""
             allowed, rule = self.decide(request.method, request.url, request.resource_type, body)
         with contextlib.suppress(PlaywrightError):  # the page was closed meanwhile
+            if (
+                not allowed
+                and request.method.upper() != "GET"
+                and (
+                    request.resource_type in {"beacon", "ping"}
+                    or TELEMETRY.search(urlsplit(request.url).path)
+                )
+            ):
+                await route.abort("blockedbyclient")  # quiet: a visit counter, not an admin act
+                return
             if not allowed:
                 entry = f"{request.method} {urlsplit(request.url).path}: {rule}"
                 self.log.append(entry)

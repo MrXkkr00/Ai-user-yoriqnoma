@@ -238,3 +238,7 @@ def test_only_the_test_user_may_be_sent_and_deleted() -> None:
     guard.deleting, guard.creating, guard.hold = "", "talaba_a_1", True
     assert not may("POST", "api/admin/create", mine)  # a button is only being looked at
     assert body_values("a=1&b=ali") == {"1", "ali"}
+    from yoriqnoma_core.provision.guard import TELEMETRY
+
+    assert TELEMETRY.search("/cdn-cgi/rum") and TELEMETRY.search("/api/collect")
+    assert not TELEMETRY.search("/api/admin/create") and not TELEMETRY.search("/collections/")
