@@ -29,7 +29,7 @@ Hujjatlar: [texnik topshiriq](docs/TZ.md) · [arxitektura](docs/ARCHITECTURE.md)
 | Sizda nima bor | Nima qilasiz |
 |---|---|
 | Windows, internet bor | `local/startup.bat` ni ikki marta bosing |
-| Windows, internet yo'q | [ISHLATISH.txt](ISHLATISH.txt) bo'yicha `packets` papkasi bilan o'rnating |
+| Windows, internet yo'q | [ISHLATISH.txt](local/ISHLATISH.txt) bo'yicha `local/packets` papkasi bilan o'rnating |
 | Ubuntu 22.04+ server, internet yo'q | `Ubuntulinux` papkasi: bir marta `bash yuklash.sh`, keyin har safar `bash start.sh` |
 | Onlayn server, Claude API | [Server dastur](#server-dastur) bo'limi |
 
@@ -242,7 +242,8 @@ server/                   server dastur (alohida uv loyihasi)
   accounts/ domains/ jobs/ scout/ security/ api/    Django ilovalar
   docker/                 Dockerfile'lar, compose.yml, Caddyfile, env shablonlari
 Ubuntulinux/              Ubuntu serverga tashlanadigan papka (packets fayllari git'da yo'q)
-packets/lokal/            Windows'ga internetsiz o'rnatish skriptlari (katta fayllar git'da yo'q)
+local/packets/            Windows'ga internetsiz o'rnatish skriptlari (katta fayllar git'da yo'q)
+natijalar/                tayyor yo'riqnomalar va hujjatlar (git'da yo'q)
 docs/                     TZ, arxitektura, vazifalar, DEPLOY.md, sxemalar
 ```
 

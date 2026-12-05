@@ -52,3 +52,13 @@ Ubuntulinux/packets/*
 !Ubuntulinux/packets/ROYXAT.txt
 Ubuntulinux/muhit*/
 Ubuntulinux/malumotlar/
+
+# Offline install kit for Windows (about 20 GB): git has only its scripts and notes.
+local/packets/*
+!local/packets/README.md
+!local/packets/*.bat
+!local/packets/requirements.txt
+!local/packets/tools/
+
+# Finished manuals and other results kept on this computer.
+natijalar/

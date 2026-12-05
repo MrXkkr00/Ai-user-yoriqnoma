@@ -11,4 +11,4 @@ setlocal EnableExtensions
 set "UV_OFFLINE=1"
 set "UV_NO_PROGRESS=1"
 set "PATH=%USERPROFILE%\.local\bin;%~dp0uv;%PATH%"
-call "%~dp0..\..\local\startup.bat" %*
+call "%~dp0..\startup.bat" %*

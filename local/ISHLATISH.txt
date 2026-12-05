@@ -25,14 +25,14 @@ Kompyuterga talablar:
         D:\AI Projects\AI_User_Yoriqnoma 06.11.26
 
   Muhim: papka ichidagi hech narsani o'chirmang va nomini o'zgartirmang.
-  "packets" va "local" papkalari yonma-yon turishi kerak.
+  "packets" papkasi "local" papkasining ichida turishi kerak.
 
 
 ---------------------------------------------------------------------
  2-QADAM. O'RNATISH (faqat birinchi marta)
 ---------------------------------------------------------------------
 
-  1. Papkani oching:  packets -> lokal
+  1. Papkani oching:  local -> packets
 
   2. install_offline.bat  faylini ikki marta bosing.
 
@@ -55,7 +55,7 @@ Kompyuterga talablar:
  3-QADAM. DASTURNI ISHGA TUSHIRISH (har safar)
 ---------------------------------------------------------------------
 
-  1. Papkani oching:  packets -> lokal
+  1. Papkani oching:  local -> packets
 
   2. start_offline.bat  faylini ikki marta bosing.
 
@@ -77,7 +77,7 @@ Kompyuterga talablar:
 
   * "Ollama topilmadi" yoki model topilmadi:
       install_offline.bat ni qayta ishga tushiring.
-      Yoki Ollama'ni qo'lda o'rnating: packets\lokal\ollama\OllamaSetup.exe
+      Yoki Ollama'ni qo'lda o'rnating: local\packets\ollama\OllamaSetup.exe
 
   * Dastur sahifasida Ollama qizil rangda:
       Soat yonidagi lama belgisini o'ng tugma bilan bosing -> "Quit",
@@ -85,7 +85,7 @@ Kompyuterga talablar:
 
   * "uv sync internetsiz o'tmadi" xabari:
       Dastur kodi yangilangan, packets esa eski qolgan. Internet bor
-      kompyuterda packets\lokal\tayyorlash.bat ni ishga tushirib,
+      kompyuterda local\packets\tayyorlash.bat ni ishga tushirib,
       papkani qayta ko'chiring.
 
   * Xato bilan to'xtasa:
@@ -96,7 +96,7 @@ Kompyuterga talablar:
 
 
 ---------------------------------------------------------------------
- MA'LUMOT UCHUN: packets\lokal\ollama\models ICHIDAGI FAYLLAR
+ MA'LUMOT UCHUN: local\packets\ollama\models ICHIDAGI FAYLLAR
 ---------------------------------------------------------------------
 
   "sha256-a8bdd07a..." kabi tushunarsiz nomlar - bu xato emas.
@@ -104,4 +104,4 @@ Kompyuterga talablar:
   o'zgartirmang, aks holda model ishlamaydi. Ularni o'rnatish skripti
   o'zi joyiga ko'chiradi.
 
-  Batafsil texnik ma'lumot: packets\lokal\README.md
+  Batafsil texnik ma'lumot: local\packets\README.md

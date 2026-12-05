@@ -1,6 +1,6 @@
 @echo off
 rem ==========================================================================
-rem  packets\lokal ni YANGILASH (internet bor kompyuterda, local\uv.lock
+rem  local\packets ni YANGILASH (internet bor kompyuterda, local\uv.lock
 rem  o'zgargandan keyin). Loyihaning o'ziga tegmaydi: faqat shu papkaga yozadi.
 rem
 rem    1. local\uv.lock dan requirements.txt ni qayta chiqaradi;
@@ -16,7 +16,7 @@ setlocal EnableExtensions
 chcp 65001 >nul
 set "PK=%~dp0"
 set "PK=%PK:~0,-1%"
-set "APP=%PK%\..\..\local"
+set "APP=%PK%\.."
 for %%i in ("%APP%") do set "APP=%%~fi"
 set "UV=%PK%\uv\uv.exe"
 

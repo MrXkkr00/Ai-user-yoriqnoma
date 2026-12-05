@@ -26,8 +26,8 @@ Mo'ljallangan kompyuter: Windows 10/11, 64-bit (x64).
 ## Yangi kompyuterga o'rnatish
 
 1. Loyiha papkasini butunligicha fleshkaga, keyin yangi kompyuterga ko'chiring. `packets` papkasi
-   `local` papkasi bilan yonma-yon turishi kerak (loyiha ildizida). `local/.venv` ni ko'chirish shart emas.
-2. `packets\lokal\install_offline.bat` ni ikki marta bosing. U quyidagilarni bajaradi:
+   `local` papkasining ichida turishi kerak (`local\packets`). `local/.venv` ni ko'chirish shart emas.
+2. `local\packets\install_offline.bat` ni ikki marta bosing. U quyidagilarni bajaradi:
    1. `uv` ni `%USERPROFILE%\.local\bin` ga qo'yadi (uv kompyuterda bo'lmasa);
    2. Python 3.12 ni `python/` dagi arxivdan o'rnatadi (kompyuterda bo'lmasa);
    3. Visual C++ runtime'ni o'rnatadi (yo'q bo'lsa; Windows ruxsat so'rashi mumkin);
@@ -39,7 +39,7 @@ Mo'ljallangan kompyuter: Windows 10/11, 64-bit (x64).
 
    Parametrlar: `--no-models` modelni ko'chirmaydi, `--no-ollama` esa Ollama'ni ham o'rnatmaydi
    (masalan, ular allaqachon bor bo'lsa).
-3. Dasturni `packets\lokal\start_offline.bat` bilan ishga tushiring. U `local\startup.bat` ni
+3. Dasturni `local\packets\start_offline.bat` bilan ishga tushiring. U `local\startup.bat` ni
    internetsiz rejimda chaqiradi (`UV_OFFLINE=1`) va dastur `http://127.0.0.1:8765` da ochiladi.
    O'rnatishdan keyin odatdagi `local\startup.bat` ham ishlaydi.
 

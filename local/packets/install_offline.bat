@@ -21,7 +21,7 @@ chcp 65001 >nul
 title Yo'riqnoma - internetsiz o'rnatish
 set "PK=%~dp0"
 set "PK=%PK:~0,-1%"
-if defined YORIQNOMA_APP_DIR (set "APP=%YORIQNOMA_APP_DIR%") else (set "APP=%PK%\..\..\local")
+if defined YORIQNOMA_APP_DIR (set "APP=%YORIQNOMA_APP_DIR%") else (set "APP=%PK%\..")
 for %%i in ("%APP%") do set "APP=%%~fi"
 set "UV=%PK%\uv\uv.exe"
 set "UV_OFFLINE=1"
@@ -36,7 +36,7 @@ for %%a in (%*) do (
 
 if not exist "%APP%\pyproject.toml" (
     echo Lokal dastur papkasi topilmadi: %APP%
-    echo packets papkasi loyiha ildizida, local papkasi bilan yonma-yon turishi kerak.
+    echo packets papkasi local papkasining ichida turishi kerak: local\packets.
     goto :fail
 )
 if not exist "%UV%" (
@@ -152,7 +152,7 @@ exit /b 0
 :sync_failed
 echo.
 echo "uv sync" internetsiz o'tmadi. Ehtimol local\uv.lock yangilangan, packets esa eski.
-echo Internet bor kompyuterda packets\lokal\tayyorlash.bat ni qayta ishga tushiring.
+echo Internet bor kompyuterda local\packets\tayyorlash.bat ni qayta ishga tushiring.
 :fail
 echo.
 echo O'rnatish to'xtadi. Yuqoridagi xabarni o'qing.

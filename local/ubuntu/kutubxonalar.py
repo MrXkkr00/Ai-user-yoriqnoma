@@ -3,7 +3,7 @@
     python local/ubuntu/kutubxonalar.py
 
 Run it after uv.lock changed, then run yigish.py. Every file's sha256 is checked.
-Windows computers only: wheels without a platform are taken from packets/lokal when there.
+Windows computers only: wheels without a platform are taken from local/packets when there.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Any
 
 LOCAL = Path(__file__).resolve().parent.parent
 OUT = LOCAL.parent / "Ubuntulinux" / "packets" / "wheels"
-HAVE = LOCAL.parent / "packets" / "lokal" / "wheels"
+HAVE = LOCAL / "packets" / "wheels"
 PART = 4 << 20
 # unpack Ollama's archive; time zones (a small Ubuntu has none)
 EXTRA = {"zstandard": "0.25.0", "tzdata": ""}
